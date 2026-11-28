@@ -1,0 +1,72 @@
+.lab { width: min(100%, 1260px); margin: 0 auto; padding: clamp(25px, 4vw, 54px) var(--page-gutter) 52px; }
+.lab-heading, .case-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.lab-heading { align-items: flex-end; margin-bottom: 25px; }
+.lab-heading p { margin-top: 8px; max-width: 58ch; }
+.lab-heading p, .report-heading p { color: var(--muted); }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lab-actions select { width: auto; }
+#run-report { margin-top: 25px; }
+.report-heading h2, .case-heading h2 { font-size: 1.16rem; }
+.report-heading p, .metric-note { font-size: .85rem; color: var(--muted); }
+.comparison-table, .metric, .benchmark-case, .answer-benchmark {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--card-shadow);
+}
+.comparison-table { overflow-x: auto; margin-top: 12px; }
+.comparison-table table { width: 100%; border-collapse: collapse; background: var(--paper); font-variant-numeric: tabular-nums; }
+.comparison-table th, .comparison-table td { padding: 10px 13px; text-align: left; white-space: nowrap; font-size: .86rem; }
+.comparison-table thead, .comparison-table tbody tr:nth-child(even) { background: var(--side); }
+.comparison-table tr + tr, .comparison-table tbody { border-top: 1px solid var(--line); }
+.method-picker { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: .9rem; }
+.method-picker select { width: auto; }
+.score-help { margin-top: 7px; color: var(--muted); font-size: .85rem; }
+.score-help summary { display: inline-block; color: var(--accent); text-decoration: underline; }
+.score-help p { margin-top: 5px; max-width: 64ch; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 9px; }
+.metric { padding: 12px 15px; overflow-wrap: anywhere; }
+.metric dt { font-size: .83rem; color: var(--muted); }
+.metric dd { margin: 0; font-weight: 710; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.case-heading { margin: 23px 0 10px; }
+.benchmark-cases { display: grid; gap: 7px; }
+.benchmark-case { min-width: 0; }
+.benchmark-case summary { display: flex; align-items: center; gap: 12px; padding: 12px 15px; border-radius: inherit; }
+.benchmark-case summary:hover { background: var(--side); }
+.benchmark-case summary::after { color: var(--accent); content: "+"; }
+.benchmark-case[open] summary::after { content: "−"; }
+.case-question { min-width: 0; flex: 1; }
+.case-question strong { display: block; overflow-wrap: anywhere; font-size: .92rem; }
+.case-question span, .passage-location, .case-empty { color: var(--muted); font-size: .8rem; }
+.outcome { padding: 3px 8px; border-radius: 999px; background: var(--tint); color: var(--accent); font-size: .77rem; font-weight: 650; }
+.outcome-gap { background: #fcf0db; color: #734515; }
+.case-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 13px; border-top: 1px solid var(--line); }
+.passage-column { min-width: 0; }
+.passage-column h3 { margin: 0 0 6px; font-size: .88rem; }
+.passage-results { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.passage-results li { padding: 8px; border-radius: 5px; background: var(--side); overflow-wrap: anywhere; }
+.passage-results strong, .passage-location { display: block; }
+.passage-results p { font-size: .87rem; }
+.passage-rating { display: inline-block; margin: 3px 0; color: var(--muted); font-size: .76rem; font-weight: 650; }
+.answer-benchmark > summary { padding: 13px 16px; border-radius: inherit; color: var(--ink); font-weight: 660; }
+.answer-benchmark > summary:hover { color: var(--accent); }
+.answer-benchmark[open] { padding-bottom: 14px; }
+.answer-benchmark > :not(summary) { margin-inline: 16px; }
+.answer-benchmark > summary::after { float: right; content: "+"; }
+.answer-benchmark[open] > summary::after { content: "−"; }
+.answer-benchmark .lab-actions { margin-top: 9px; }
+.answer-benchmark h2 { margin-top: 14px; font-size: .98rem; }
+.answer-benchmark-case { padding: 6px 0; border-top: 1px solid var(--line); font-size: .86rem; }
+.answer-benchmark-case summary { font-weight: 640; }
+.answer-benchmark-case p { margin-top: 4px; }
+@media (max-width: 640px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .case-columns { grid-template-columns: minmax(0, 1fr); }
+  .outcome { max-width: 34%; }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "nexus-retrieval-validation-v1",
+  "title": "Retrieval validation · v1",
+  "passages": [
+    {"id":"v01","source":"Lantern exhibit manual","location":"Lighting","text":"The Lantern exhibit uses UV-filtered bulbs. Replace the bulbs after 600 operating hours or when the casing is damaged."},
+    {"id":"v02","source":"Lantern exhibit manual","location":"Closing","text":"After the last visitor leaves, switch off the case lights and lock the east gallery door. The west emergency exit stays unlocked."},
+    {"id":"v03","source":"Maple service handbook","location":"Lost property","text":"Found items are stored for 30 calendar days. Staff record each item and the date it arrived in the reception ledger."},
+    {"id":"v04","source":"Maple service handbook","location":"Reservations","text":"Refund requests must arrive at least 48 hours before a reservation starts. Exceptions are handled by a service supervisor."},
+    {"id":"v05","source":"Coastal weather memo","location":"Gull Point readings","text":"At Gull Point, observers found a peak wind speed of 51 kilometers per hour on Wednesday afternoon. The sensor was mounted ten meters above ground."},
+    {"id":"v06","source":"Coastal weather memo","location":"Tern Point readings","text":"At Tern Point, observers found a peak wind speed of 43 kilometers per hour on Wednesday afternoon. The sensor was mounted ten meters above ground."},
+    {"id":"v07","source":"Workshop evacuation card","location":"Meeting point","text":"If the workshop is evacuated, assemble in the gravel courtyard behind the bicycle shelter. The safety coordinator takes attendance there."},
+    {"id":"v08","source":"Workshop evacuation card","location":"Sound signals","text":"A continuous bell signals evacuation. Three short chimes are a test and no action is required."},
+    {"id":"v09","source":"Horizon study protocol","location":"Participant records","text":"Store participant records using coded identifiers. A data custodian holds the lookup table in a separate encrypted drive."},
+    {"id":"v10","source":"Horizon study protocol","location":"Observation intervals","text":"For the Horizon study, participants complete an intake survey on day one and a follow-up survey on day twenty-eight."},
+    {"id":"v11","source":"Birch irrigation notes","location":"Water use","text":"The Birch plots received two liters of water per day during the dry period. Rainwater was collected in covered barrels for irrigation."},
+    {"id":"v12","source":"Birch irrigation notes","location":"Soil sampling","text":"Soil samples from the Birch plots were taken at a depth of 15 centimeters. The same soil sampler was used in the northern and southern plots."},
+    {"id":"v13","source":"Service closing checklist","location":"Maple reception","text":"Before leaving Maple reception, turn off the kiosk and lock the cash drawer. Inspect the lost property ledger for incomplete entries."},
+    {"id":"v14","source":"Trail weather notice","location":"Travel advisory","text":"Trail access may close when sustained wind exceeds 70 kilometers per hour. Weather warnings apply to both Gull Point and Tern Point."},
+    {"id":"v15","source":"Facilities maintenance guide","location":"Fan filters","text":"Replace the workshop fan filter after 900 operating hours. A six-month safety inspection is separate from filter maintenance."},
+    {"id":"v16","source":"Evening ventilation note","location":"Gallery airflow","text":"Close the east gallery air vents after the exhibit shuts for the day. The west vent remains open to circulate air near the entrance."}
+  ],
+  "questions": [
+    {"id":"t01","category":"Exact terms","question":"After how many operating hours are the Lantern exhibit bulbs replaced?","expected":["v01"]},
+    {"id":"t02","category":"Exact terms","question":"Which drive holds the lookup table for the Horizon participant identifiers?","expected":["v09"]},
+    {"id":"t03","category":"Exact terms","question":"What depth were the Birch soil samples taken at?","expected":["v12"]},
+    {"id":"t04","category":"Exact terms","question":"What do three short chimes in the workshop mean?","expected":["v08"]},
+    {"id":"t05","category":"Exact terms","question":"When is the follow-up survey for the Horizon study?","expected":["v10"]},
+    {"id":"t06","category":"Paraphrase","question":"How long does reception keep things people leave behind?","expected":["v03"]},
+    {"id":"t07","category":"Paraphrase","question":"How far in advance must I ask for my money back on a booking?","expected":["v04"]},
+    {"id":"t08","category":"Paraphrase","question":"Where should people gather after being told to leave the workshop?","expected":["v07"]},
+    {"id":"t09","category":"Paraphrase","question":"Is any way out still accessible after the Lantern exhibit has closed?","expected":["v02"]},
+    {"id":"t10","category":"Paraphrase","question":"How much irrigation did the plants get each day without rain?","expected":["v11"]},
+    {"id":"t11","category":"Multiple passages","question":"What were the observed peak wind speeds at Gull Point and Tern Point on Wednesday?","expected":["v05","v06"]},
+    {"id":"t12","category":"Multiple passages","question":"When should the Lantern bulbs and the workshop fan filter each be replaced?","expected":["v01","v15"]},
+    {"id":"t13","category":"No evidence","question":"How much does Maple charge for replacement ID cards?","expected":[]},
+    {"id":"t14","category":"No evidence","question":"What is the contact telephone number for the Horizon data custodian?","expected":[]},
+    {"id":"t15","category":"No evidence","question":"Who installed the weather sensors at Gull Point and Tern Point?","expected":[]},
+    {"id":"t16","category":"No evidence","question":"Which planet has the shortest orbital period?","expected":[]}
+  ]
+}

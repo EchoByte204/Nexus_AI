@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.25"/></symbol>
+  <symbol id="knowledge-base" viewBox="0 0 24 24"><path d="M6 4v16M10.5 4v16M15 5l4 14M3.5 4h9.5m-9.5 16h9.5"/></symbol>
+  <symbol id="ai-chat" viewBox="0 0 24 24"><path d="M20.5 15.5v-9a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2V20l4-2.5h11a2 2 0 0 0 2-2ZM8 9.5h8m-8 4h5"/></symbol>
+  <symbol id="deep-research" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5 5M8 10.5h5m-2.5-2.5v5"/></symbol>
+  <symbol id="knowledge-graph" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="m7.3 10.9 8.9-4.3m-8.9 6.5 8.9 4.3"/></symbol>
+  <symbol id="data-analysis" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/></symbol>
+  <symbol id="agent-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M6 12h2.5l2-3.5 3 7 2-3.5H18"/></symbol>
+  <symbol id="evaluation" viewBox="0 0 24 24"><path d="M9 4h6m-5 0v6l-4.8 7.6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.3-2.4L14 10V4m-6 11h8"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+</svg>

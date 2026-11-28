@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9fc">
+  <title>Evaluation Lab · NEXUS AI</title>
+  <link rel="icon" type="image/svg+xml" href="/static/nexus-icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/evaluation.css">
+  <script type="module" src="/static/evaluation.js"></script>
+  <script type="module" src="/static/answer-evaluation.js"></script>
+</head>
+<body class="workspace-page">
+  <a class="skip" href="#main">Skip to Evaluation Lab</a>
+  <header class="topbar">
+    <button id="toggle-navigation" class="button button-quiet icon-button mobile-menu" type="button"
+            aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+    </button>
+    <a class="brand" href="/" aria-label="NEXUS AI home">
+      <img class="brand-mark" src="/static/nexus-icon.svg" alt="" width="31" height="31">
+      <span>Nexus<span class="brand-ai"> AI</span></span>
+    </a>
+  </header>
+
+  <div id="evaluation-shell" class="layout">
+    <button id="navigation-backdrop" class="pane-backdrop" type="button" aria-label="Close navigation" tabindex="-1"></button>
+    <aside id="sidebar" class="sidebar" aria-label="Workspace sidebar">
+      <nav id="section-navigation" class="section-navigation" aria-label="Main navigation"></nav>
+    </aside>
+    <main id="main" class="lab-scroll" tabindex="-1">
+      <div class="lab">
+        <header class="lab-heading">
+          <div>
+            <h1>Evaluation Lab</h1>
+            <p>Compare search methods on labeled questions and inspect their evidence.</p>
+          </div>
+          <div class="lab-actions">
+            <label for="benchmark-dataset" class="sr-only">Benchmark dataset</label>
+            <select id="benchmark-dataset">
+              <option value="development">Development set</option>
+              <option value="validation">Validation set</option>
+            </select>
+            <button id="export-run" class="button" type="button" hidden>Download JSON</button>
+            <button id="run" class="button button-primary" type="button">Run benchmark</button>
+          </div>
+        </header>
+        <details class="answer-benchmark">
+          <summary>Answer quality benchmark</summary>
+          <p class="format-help">Compare models on six fictional cases with fixed evidence and labeled expected answers.</p>
+          <form id="answer-benchmark-form" class="lab-actions">
+            <label for="benchmark-model" class="sr-only">Benchmark model</label>
+            <select id="benchmark-model"><option value="local">Local model</option></select>
+            <button type="submit" id="run-answer-benchmark" class="button button-primary">Run answer benchmark</button>
+            <button type="button" id="export-answer-benchmark" class="button" hidden>Download answer results</button>
+          </form>
+          <p id="answer-benchmark-status" class="status" role="status"></p>
+          <div id="answer-benchmark-results"></div>
+        </details>
+        <p id="run-status" class="status" role="status"></p>
+
+        <section id="run-report" hidden aria-labelledby="run-heading">
+          <div class="report-heading">
+            <h2 id="run-heading">Latest run</h2>
+            <p id="run-details"></p>
+          </div>
+          <div class="comparison-table">
+            <table aria-label="Comparison of retrieval methods">
+              <thead><tr><th scope="col">Method</th><th scope="col">Recall @3</th><th scope="col">MRR @3</th><th scope="col">Abstentions</th><th scope="col">Median search</th></tr></thead>
+              <tbody id="comparison-metrics"></tbody>
+            </table>
+          </div>
+          <div class="method-picker">
+            <label for="report-retriever">Inspect method</label>
+            <select id="report-retriever"></select>
+          </div>
+          <dl id="metrics" class="metrics"></dl>
+          <p class="metric-note">Ranking scores use answerable questions only. Abstention measures questions with no relevant passage. Timing covers search on this sample corpus.</p>
+          <details class="score-help">
+            <summary>How scores are calculated</summary>
+            <p>Recall tracks how many labeled passages appeared in the first three results. Precision tracks how many of those three slots contained relevant evidence. MRR rewards putting the first relevant result near the top. nDCG rewards putting all relevant results near the top.</p>
+          </details>
+          <div class="case-heading">
+            <h2>Questions</h2>
+            <div>
+              <label for="case-filter" class="sr-only">Filter questions</label>
+              <select id="case-filter">
+                <option value="all">All questions</option>
+                <option value="gaps">Misses and gaps</option>
+                <option value="Paraphrase">Paraphrases</option>
+                <option value="No evidence">Questions with no evidence</option>
+              </select>
+            </div>
+          </div>
+          <div id="benchmark-cases" class="benchmark-cases"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

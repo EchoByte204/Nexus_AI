@@ -1,0 +1,42 @@
+{
+  "id": "nexus-retrieval-v1",
+  "title": "Evidence retrieval · v1",
+  "passages": [
+    {"id":"p01","source":"Cedar station handbook","location":"Access","text":"Cedar station opens for daytime visitors at 08:30 on weekdays. Visitors must register at the front desk."},
+    {"id":"p02","source":"Cedar station handbook","location":"Calibration","text":"The Cedar station calibration log requires a weekly sensor drift check every Monday. Record the result in the calibration log."},
+    {"id":"p03","source":"River trial report","location":"Sampling","text":"The river trial collected twenty samples from the north bank in May. Every sample was refrigerated at four degrees Celsius."},
+    {"id":"p04","source":"River trial report","location":"Processing","text":"The river trial used membrane filtration to remove suspended solids before analysis. The analysis used a bench spectrometer."},
+    {"id":"p05","source":"Meadow battery report","location":"Thermal cutoff","text":"The Meadow battery controller stops charging when the cell reaches 45 degrees Celsius. Charging resumes below 38 degrees Celsius."},
+    {"id":"p06","source":"Meadow battery report","location":"Capacity","text":"The battery retained 82 percent of initial capacity after 500 charge cycles. The test used the Meadow prototype."},
+    {"id":"p07","source":"Archive access policy","location":"Guest accounts","text":"Guest accounts expire after 14 days. An archive administrator may issue a renewal after confirming the research sponsor."},
+    {"id":"p08","source":"Archive access policy","location":"Backups","text":"Full archive backups run every Sunday at 02:00 UTC. Daily incremental backups cover changes since the previous backup."},
+    {"id":"p09","source":"Compressor operations guide","location":"Cedar compressor maintenance","text":"At Cedar station, inspect the primary compressor filter every 200 operating hours. Log the compressor filter inspection in the maintenance register."},
+    {"id":"p10","source":"Compressor operations guide","location":"Alder compressor maintenance","text":"At Alder station, inspect the primary compressor filter every 400 operating hours. Log the inspection in the maintenance register."},
+    {"id":"p11","source":"Orchid trial report","location":"Irrigation","text":"The orchid irrigation trial compared drip irrigation with overhead misting. Drip irrigation used 30 percent less water."},
+    {"id":"p12","source":"Orchid trial report","location":"Measurement schedule","text":"Researchers measured leaf area on days 7, 14, and 21. Root mass was measured only at the end of the trial."},
+    {"id":"p13","source":"Visitor information","location":"Alder hours","text":"Alder station opens for daytime visitors at 09:00 on weekdays. The public entrance is beside the maintenance building."},
+    {"id":"p14","source":"Visitor information","location":"Cedar tours","text":"Cedar station offers a free guided tour to registered visitors. Ticket booking opens one month before the tour date."},
+    {"id":"p15","source":"Computing room checklist","location":"Server cooling","text":"The computing room cooling alarm sounds when inlet air reaches 28 degrees Celsius. The alarm has no relay to the equipment power supply."},
+    {"id":"p16","source":"Computing room checklist","location":"Replacement filters","text":"Inspect the cooling system filter every 600 operating hours. Put used filters in the general maintenance bin."}
+  ],
+  "questions": [
+    {"id":"q01","category":"Exact terms","question":"What is recorded in the Cedar calibration log every Monday?","expected":["p02"]},
+    {"id":"q02","category":"Exact terms","question":"What did the river trial refrigerate at four degrees Celsius?","expected":["p03"]},
+    {"id":"q03","category":"Exact terms","question":"At what temperature does the Meadow battery controller stop charging?","expected":["p05"]},
+    {"id":"q04","category":"Exact terms","question":"When do full archive backups run?","expected":["p08"]},
+    {"id":"q05","category":"Exact terms","question":"How much less water did drip irrigation use?","expected":["p11"]},
+    {"id":"q06","category":"Exact terms","question":"When does the computing room cooling alarm sound?","expected":["p15"]},
+    {"id":"q07","category":"Paraphrase","question":"How long can temporary users keep their archive login?","expected":["p07"]},
+    {"id":"q08","category":"Paraphrase","question":"How much energy storage was left after five hundred recharges?","expected":["p06"]},
+    {"id":"q09","category":"Paraphrase","question":"What method separated floating particles from the river samples?","expected":["p04"]},
+    {"id":"q10","category":"Paraphrase","question":"How soon can people enter Cedar on a workday?","expected":["p01"]},
+    {"id":"q11","category":"Paraphrase","question":"How often was the foliage size logged during the orchid experiment?","expected":["p12"]},
+    {"id":"q12","category":"Paraphrase","question":"Does the cooling warning shut off the computers automatically?","expected":["p15"]},
+    {"id":"q13","category":"Multiple passages","question":"What are the primary compressor filter inspection intervals at Cedar and Alder stations?","expected":["p09","p10"]},
+    {"id":"q14","category":"Multiple passages","question":"Compare the weekday opening times for daytime visitors at Cedar and Alder stations.","expected":["p01","p13"]},
+    {"id":"q15","category":"No evidence","question":"Who won the regional chess championship?","expected":[]},
+    {"id":"q16","category":"No evidence","question":"What is the orbit period of Neptune?","expected":[]},
+    {"id":"q17","category":"No evidence","question":"What is the salary of a Cedar station maintenance employee?","expected":[]},
+    {"id":"q18","category":"No evidence","question":"Which supplier provided the Meadow battery controller?","expected":[]}
+  ]
+}
