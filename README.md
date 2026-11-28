@@ -86,11 +86,11 @@ When you select OpenAI, grounded answers and research send the question and sele
 | **AI Chat** | Chat with Nexus, ask questions about sources, follow up in a thread, compare sources, and reopen citations. |
 | **Deep Research** | Queue a multi-pass research run, review cited findings and potential disagreements, and download the report as Markdown. |
 | **Knowledge Graph** | Search entities and documents, follow connections on the map, and open the passage behind a connection. |
-| **Data Analysis** | Profile CSV and JSON, preview rows, chart numeric distributions, and inspect source code. |
+| **Data Analysis** | Chat with a selected CSV or JSON dataset, inspect computed results and charts, draft Python, or inspect source code. |
 | **Agent Monitor** | View research stages, search timings, model token usage, and run status. |
 | **Evaluation Lab** | Compare retrieval and answer quality on fixed fictional datasets and export JSON results. |
 
-Use the sidebar to switch workspaces or conversations. On a narrow screen, open the sidebar from the top bar.
+Start in **Overview** to see counts for the selected workspace, download recent source versions, and open any of the seven tools. Use the sidebar to switch workspaces or conversations. On a narrow screen, open the sidebar from the top bar.
 
 ### Upload and index sources
 
@@ -122,7 +122,11 @@ Review the cited passages before relying on a finding. Nexus flags a potential d
 
 The **Knowledge Graph** indexes existing sources the first time you open it and follows their latest versions. It uses headings, named mentions, and supported English relationship patterns. Select a node to see its connections, then choose **Evidence** to open the supporting passage. **Ask AI Chat** drafts a question about the selected node.
 
-In **Data Analysis**, select an uploaded CSV or JSON file to see missing values, numeric summaries, distributions, and a preview. Open Python, JavaScript, TypeScript, or SQL files to inspect their contents. Python files can also show extracted symbols. Dataset profiling accepts files up to 4 MiB with up to 10,000 records and 100 columns.
+In **Data Analysis**, select a CSV or JSON source above the conversation. Open **Profile and preview** to inspect its columns and sample rows. Ask questions such as “What values are missing?”, “Average sales by region,” or “Correlation between sales and cost” using the dataset’s column names. Nexus calculates results across the full dataset and shows the methods, records used, tables, and charts where applicable. Use a follow-up such as “And the total?” after a grouped answer. Chats are separate for each source version and stay in the current browser session until the page reloads.
+
+For a custom calculation, enter the task and select **Draft Python**. Review the draft in the editor and select **Run Python** when the sandbox is configured. Local Qwen is the default for drafts. If you choose OpenAI in **Python draft options**, the explicit draft request sends your question, the previous question, and the dataset schema. Nexus reads the dataset rows locally.
+
+Open Python, JavaScript, TypeScript, or SQL files to inspect their contents. Python files can also show extracted symbols. Dataset analysis accepts files up to 4 MiB with up to 10,000 records and 100 columns.
 
 **Isolated Python** requires a working local Docker engine and a trusted, preinstalled image specified by digest in `NEXUS_PYTHON_IMAGE`. The selected dataset is available inside the sandbox as `rows` and `columns`. Execution is network-disabled and time-limited. Engine-backed acceptance testing is pending.
 
@@ -190,6 +194,8 @@ The [benchmark script](scripts/evaluate_capacity.py) creates a temporary databas
 
 ## Configuration and data
 
+Open **Settings** to check local model readiness, hosted budget usage, available retrieval methods, Python sandbox configuration, and workspace limits. **Refresh status** rechecks the running server.
+
 Set these values in the server terminal or the environment of the process that starts Nexus. [The example environment file](.env.example) lists the settings. PowerShell or your service manager must pass the values to Nexus.
 
 | Setting | Purpose |
@@ -210,7 +216,9 @@ Install the optional dependencies, then configure a trusted local MCP client to 
 .\.venv\Scripts\python.exe -m nexus.mcp_server --workspace WORKSPACE_ID
 ```
 
-Find your workspace ID at [the local workspaces endpoint](http://127.0.0.1:8765/api/workspaces). The server provides read-only tools for listing sources, searching and reading passages, and navigating the graph in the selected workspace.
+Find your workspace ID at the [local workspaces endpoint](http://127.0.0.1:8765/api/workspaces). The server provides seven tools for the selected workspace, including hybrid retrieval, an exact passage reader, and graph navigation.
+
+Use the optional gateway to discover and call approved read-only stdio connectors from a separate command. See the complete tool catalog, proposed agent routing, and setup example in the [MCP integration guide](docs/architecture/mcp-tools.md).
 
 ## Troubleshooting
 
@@ -234,6 +242,6 @@ The current implementation uses FastAPI, SQLite, a JavaScript browser UI, local 
 Invoke-RestMethod 'http://127.0.0.1:8765/api/health'
 ```
 
-The latest recorded local run passed 25 regression tests. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
+The latest recorded local run passed 28 regression tests, including two that use the optional MCP SDK. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
 
 All seven workspaces are available in the local build. Shared accounts and roles, PostgreSQL and Redis infrastructure, production deployment, parallel specialist execution, and broader evaluations are still planned. See the [roadmap](PLANS.md), [product requirements](docs/requirements/product.md), and [engineering rules](AGENTS.md).
