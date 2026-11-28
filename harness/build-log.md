@@ -168,3 +168,11 @@ All 24 regression tests, Ruff, and the JavaScript syntax check passed. Edge with
 Deep Research now gives each finished run a Delete button with confirmation. Deleting the run removes its saved report, citations, and execution trace. Queued and running jobs remain protected.
 
 All 25 regression tests, Ruff, and the JavaScript syntax check passed. Edge verified dismissing the confirmation, deleting selected and unselected finished runs, updating Agent Monitor, and restoring keyboard focus on mobile. The live server loaded the new route with the same workspaces and model settings. All deletion tests used temporary workspaces.
+
+## Local capacity and evaluation baseline
+
+The repeatable capacity script used a disposable database and 100 synthetic TXT files with 3,000 passages. Background ingestion took 6.95 seconds. At capacity, keyword search took 385 ms median and 467 ms p95. The first hybrid request took 176.2 seconds to build embeddings. Cached hybrid search took 160 ms median and 188 ms p95. The boundary checks covered the per-upload byte and text limits, workspace source and passage limits, and 64 MiB of retained originals.
+
+All five retrieval methods ran against the 16-question validation set. Hybrid had the highest recall@3 at 83.3%, and semantic search correctly abstained on all four unsupported cases. Qwen passed four of six fixed-evidence answer cases and failed the comparison and false-premise cases. The evaluation used local models and fictional data. Concurrent load, large real documents, and OpenAI inference were outside this run.
+
+A keyword-only repeat passed the same boundary checks. At 100 files, ingestion took 4.74 seconds and keyword search took 137 ms median and 156 ms p95. All 25 regression tests and Ruff checks passed.

@@ -132,6 +132,62 @@ Open [Evaluation Lab](http://127.0.0.1:8765/evaluation). Choose the **Developmen
 
 Expand **Answer quality benchmark** to compare available answer models on six fixed cases, including abstention and instruction-like text in a source. Both benchmarks use fictional passages. Sol runs count toward the app's hosted-model budget. See the [evaluation strategy](docs/architecture/evaluation-strategy.md) for metrics and limitations.
 
+## Capacity and performance
+
+Nexus can store up to **100 sources in one workspace**. A workspace can fill sooner if its files produce 3,000 searchable passages or the retained file versions reach 64 MiB. Nexus keeps past versions of originals, and search indexes the latest version of each source.
+
+| Limit | Current local build |
+| --- | --- |
+| Sources per workspace | 100 distinct filenames |
+| Searchable passages per workspace | 3,000 across the latest source versions |
+| Original file storage per workspace | 64 MiB across all retained versions. The SQLite file can be larger because it also holds indexes, conversations, and job data. |
+| Individual upload | 12 MiB. Text extraction allows up to 600,000 characters per document. |
+| Searchable PDF and PowerPoint | Up to 250 pages per PDF or 250 slides per PowerPoint |
+| PDF with OpenAI visual extraction | Up to 4 pages |
+| Background upload queue per workspace | Up to 12 queued or running files and 64 MiB of staged payloads, including retained failed uploads |
+| Dataset profiling | Up to 4 MiB, 10,000 records, and 100 columns |
+
+### Measured on one local machine
+
+Tested on Windows with an Intel Core i7-12700H, 15.6 GiB of usable RAM, and Python 3.11.9. The benchmark submitted batches of 10 synthetic TXT files through the background upload API and ran 30 sequential keyword searches at each size. Each file produced 30 searchable passages. Ingestion time is cumulative and includes parsing, passage and graph indexing, and waiting for the upload jobs to finish. Search timings cover the in-process API call, including saving the exchange to SQLite.
+
+| Files indexed | Searchable passages | Ingestion time | Keyword search median | Keyword search p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 300 | 0.42 s | 34 ms | 67 ms |
+| 50 | 1,500 | 3.49 s | 159 ms | 187 ms |
+| 100 | 3,000 | 6.95 s | 385 ms | 467 ms |
+
+In a keyword-only repeat, the 100-file corpus indexed in 4.74 seconds and keyword searches took 137 ms median and 156 ms p95. Local timings varied between the two runs.
+
+At 100 files, the corpus was 1.89 MiB. The first hybrid search took **176.2 seconds** to build the embeddings and retrieve evidence. After caching, hybrid search took **160 ms median** and **188 ms p95** over 30 searches. Keyword search found the target passage for **30 of 30** exact-identifier questions at this size. Hybrid found it for **29 of 30**.
+
+The boundary checks accepted a 12 MiB HTML file and 64 MiB of originals across six versions in a separate workspace. Nexus rejected an upload one byte over 12 MiB, excess extracted text, a 3,001st searchable passage, a 101st source, and another version after reaching 64 MiB. The timing run used a single client and synthetic plain text. Large PDFs, scanned documents, and concurrent workloads still need separate performance tests.
+
+### Retrieval and answer quality
+
+The Evaluation Lab validation set has 16 fictional questions, including four with no supporting passage. Recall@3 measures how much of the labeled evidence appears in the first three results.
+
+| Retrieval method | Recall@3 | Correct abstentions |
+| --- | ---: | ---: |
+| Keyword (BM25) | 66.7% | 2 of 4 |
+| Semantic | 75.0% | 4 of 4 |
+| Hybrid | 83.3% | 2 of 4 |
+| Reranked hybrid | 75.0% | 3 of 4 |
+| Adaptive | 75.0% | 3 of 4 |
+
+The local **Qwen2.5 0.5B Instruct** model passed **4 of 6** fixed-evidence answer cases at a median of **1.45 seconds** per case. It failed the comparison and false-premise cases. Both quality benchmarks use small synthetic fixtures, so the scores apply to those cases.
+
+### Reproduce the capacity test
+
+Run this from the project root with the local embedding and reranking assets downloaded. Start the local Qwen model to include the answer-quality results. See [semantic search setup](#semantic-hybrid-and-adaptive-search).
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -r requirements-semantic.txt
+.\.venv\Scripts\python.exe -m scripts.evaluate_capacity --hybrid --quality
+```
+
+The [benchmark script](scripts/evaluate_capacity.py) creates a temporary database, uses synthetic files, and prints JSON results. It runs locally without OpenAI. For a keyword-only capacity test, install the development requirements and run the script without flags.
+
 ## Configuration and data
 
 Set these values in the server terminal or the environment of the process that starts Nexus. [The example environment file](.env.example) lists the settings. PowerShell or your service manager must pass the values to Nexus.
