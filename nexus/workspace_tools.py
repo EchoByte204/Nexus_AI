@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from . import graph, knowledge
 from .retrieval import Candidate, quotation, search
+from .semantic import SemanticSearch, retrieve
 from .store import Store
 
 
@@ -33,7 +34,15 @@ class WorkspaceTools:
 
     def find(self, question: str, limit: int) -> list[dict]:
         corpus, _ = self.snapshot()
-        ids = search(question, corpus, limit=limit)
+        return self._quotes(question, search(question, corpus, limit=limit))
+
+    def hybrid(self, question: str, limit: int, engine: SemanticSearch) -> list[dict]:
+        corpus, vectors = self.snapshot(include_vectors=True)
+        vectors.update(engine.embed_missing(corpus, vectors))
+        matches = retrieve(question, corpus, strategy="hybrid", semantic=engine, vectors=vectors).passages
+        return self._quotes(question, matches[:limit])
+
+    def _quotes(self, question: str, ids: list[str]) -> list[dict]:
         with self.store.connect() as conn:
             self.require_access(conn)
             passages = knowledge.get_evidence(conn, self.workspace, ids)
@@ -44,12 +53,15 @@ class WorkspaceTools:
             ]
 
     def passage(self, chunk: str) -> dict:
+        return self.passages([chunk])[0]
+
+    def passages(self, chunks: list[str]) -> list[dict]:
         with self.store.connect() as conn:
             self.require_access(conn)
-            passages = knowledge.get_evidence(conn, self.workspace, (chunk,))
-            if not passages:
+            passages = knowledge.get_evidence(conn, self.workspace, chunks)
+            if len(passages) != len(chunks):
                 raise ValueError("The requested passage is unavailable.")
-            return dict(passages[0])
+            return passages
 
     def graph_nodes(self, query: str) -> dict:
         graph.backfill(self.store, self.workspace)
