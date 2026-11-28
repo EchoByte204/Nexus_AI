@@ -16,7 +16,7 @@ from pypdf.generic import (
     NameObject,
 )
 
-from nexus import model_gateway
+from nexus import model_gateway, python_sandbox
 from nexus.evidence_context import ContextAssembler
 from nexus.generation import Completion, answer_question
 from nexus.ingestion import Ingestion
@@ -444,6 +444,66 @@ def test_dataset_and_code_inspection_uses_only_workspace_sources(client):
     assert {"label": "summarize", "line": 3, "kind": "function"} in inspection["symbols"]
     other = client.post("/api/workspaces", json={"name": "Isolated"}).json()["id"]
     assert client.get(f"/api/workspaces/{other}/analysis/{dataset}").status_code == 404
+
+
+def test_analysis_chat_calculates_full_dataset_and_scopes_python_drafts(tmp_path, monkeypatch):
+    calls = []
+    executed = []
+
+    class DraftModel:
+        model_label = "Test draft model"
+
+        def ready(self):
+            return True
+
+        def structured_reply(self, _instructions, data, _schema):
+            calls.append(data)
+            return json.dumps({"code": "print(len(rows))", "method": "Count the records."})
+
+    def run_draft(code, columns, rows):
+        executed.append((code, columns, rows))
+        return {"status": "completed", "output": str(len(rows)), "exit_code": 0}
+
+    monkeypatch.setattr(python_sandbox, "run", run_draft)
+    with TestClient(create_app(tmp_path / "analysis.sqlite3", DraftModel()), base_url=ORIGIN, client=LOCAL_PEER) as service:
+        home = workspace_home(service)
+        original = (
+            b"region,sales,cost,period\nNorth,10,5,2026-01-01\nNorth,20,10,2026-01-02\n"
+            b"South,40,20,2026-02-01\nSouth,,25,2026-02-02\nSouth,200,100,2026-02-03"
+        )
+        source = upload(service, home, "sales.csv", original).json()["id"]
+        endpoint = f"{home}/analysis/{source}/chat"
+
+        def ask_data(question, **options):
+            return service.post(endpoint, json={"question": question, "source_version": 1, **options}).json()
+
+        groups = ask_data("Average sales by region")
+        assert groups["result"]["rows"] == [["South", 120, 2], ["North", 15, 2]]
+        assert groups["result"]["chart"]
+        total = ask_data("And the total?", previous=groups["plan"])
+        assert total["result"]["rows"] == [["South", 240, 2], ["North", 30, 2]]
+        assert ask_data("Missing sales")["result"]["rows"] == [["sales", 1, 20]]
+        assert ask_data("Correlation between sales and cost")["result"]["rows"] == [["sales", "cost", 4, 1]]
+        assert ask_data("Monthly trend of sales by period")["result"]["rows"] == [["2026-01", 15, 2], ["2026-02", 120, 2]]
+        assert ask_data("Outliers in sales")["result"]["rows"] == [[5, 200]]
+        assert not calls
+
+        result = ask_data("Write Python to count rows by region", draft=True)
+        assert result["draft"]["code"] == "print(len(rows))"
+        assert calls[0]["columns"] == ["region", "sales", "cost", "period"]
+        assert "North" not in json.dumps(calls[0])
+        assert not executed
+        python = {"code": result["draft"]["code"], "source_id": source, "source_version": result["source_version"]}
+        assert service.post(f"{home}/analysis/python", json=python).json()["output"] == "5"
+        assert executed[0][1] == calls[0]["columns"]
+
+        other = service.post("/api/workspaces", json={"name": "Separate workspace"}).json()["id"]
+        assert service.post(f"/api/workspaces/{other}/analysis/{source}/chat",
+                            json={"question": "Show insights", "source_version": 1}).status_code == 404
+        upload(service, home, "sales.csv", original + b"\n")
+        assert service.post(endpoint, json={"question": "Show insights", "source_version": 1}).status_code == 409
+        assert service.post(f"{home}/analysis/python", json=python).status_code == 409
+        assert service.get("/api/settings").json()["limits"]["dataset_rows"] == 10_000
 
 
 def test_ingestion_cancels_before_publishing_and_deduplicates_active_files(client, monkeypatch):

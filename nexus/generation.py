@@ -274,9 +274,9 @@ class LocalLlama:
             "content": formatted["prompt"], "add_special": True, "parse_special": True,
         })["tokens"]
 
-    def _infer(self, key: str, deadline: float, tokens: list[int], schema: dict) -> dict:
+    def _infer(self, key: str, deadline: float, tokens: list[int], schema: dict, limit: int = OUTPUT_LIMIT) -> dict:
         output = self._request("/completion", key, deadline - monotonic(), {
-            "prompt": tokens, "n_predict": OUTPUT_LIMIT, "temperature": 0,
+            "prompt": tokens, "n_predict": limit, "temperature": 0,
             "stream": False, "cache_prompt": False, "json_schema": schema,
         })
         if output.get("truncated") or output.get("stop_type") == "limit":
@@ -326,6 +326,24 @@ class LocalLlama:
                     output = self._infer(key, deadline, tokens, ChatDraft.model_json_schema())
                     return parse_chat_reply(output["content"])
             raise GenerationError("The question is too long for the local model.")
+        except (KeyError, TypeError, ValueError) as error:
+            raise GenerationError("The local model returned an unexpected response.") from error
+        finally:
+            self._lock.release()
+
+    def structured_reply(self, instructions: str, data: dict, schema: dict) -> str:
+        if not self._lock.acquire(blocking=False):
+            raise GenerationError("The local model is busy. Try again shortly.")
+        try:
+            if not self.ready():
+                raise GenerationError("Start the local model to draft Python.")
+            deadline = monotonic() + 45
+            key = self._key()
+            limit = 768
+            tokens = self._prompt_tokens(key, deadline, instructions, data)
+            if len(tokens) + limit > MODEL_WINDOW:
+                raise GenerationError("The request is too long for the local model. Refer to fewer columns or shorten it.")
+            return self._infer(key, deadline, tokens, schema, limit)["content"]
         except (KeyError, TypeError, ValueError) as error:
             raise GenerationError("The local model returned an unexpected response.") from error
         finally:

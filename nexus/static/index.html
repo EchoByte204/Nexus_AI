@@ -85,38 +85,83 @@
     </aside>
 
     <main id="main" class="workspace-main" tabindex="-1">
-      <section id="overview-view" class="workspace-view" aria-labelledby="overview-title" hidden>
-        <h1 id="overview-title" tabindex="-1">Overview</h1>
-        <p id="overview-workspace" class="view-description">Opening workspace…</p>
-        <div class="overview-links">
-          <a href="/#knowledge-base">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#knowledge-base"/></svg>
-            <strong>Knowledge Base</strong><span id="overview-sources">Manage workspace sources</span>
-          </a>
-          <a href="/#ai-chat">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#ai-chat"/></svg>
-            <strong>AI Chat</strong><span id="overview-conversations">Open conversations</span>
-          </a>
-          <a href="/#deep-research">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#deep-research"/></svg>
-            <strong>Deep Research</strong><span>Build cited reports from workspace sources</span>
-          </a>
-          <a href="/#knowledge-graph">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#knowledge-graph"/></svg>
-            <strong>Knowledge Graph</strong><span>Explore connected entities and sources</span>
-          </a>
-          <a href="/#data-analysis">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#data-analysis"/></svg>
-            <strong>Data Analysis</strong><span>Profile datasets and inspect code</span>
-          </a>
-          <a href="/#agent-monitor">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#agent-monitor"/></svg>
-            <strong>Agent Monitor</strong><span>Inspect research steps and model usage</span>
-          </a>
-          <a href="/evaluation">
-            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#evaluation"/></svg>
-            <strong>Evaluation Lab</strong><span>Compare search methods and answer models</span>
-          </a>
+      <section id="overview-view" class="workspace-view overview" aria-labelledby="overview-title" hidden>
+        <header class="overview-heading">
+          <h1 id="overview-title" tabindex="-1">Overview</h1>
+          <p class="overview-workspace">
+            <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#overview"/></svg>
+            <span class="sr-only">Current workspace</span><strong id="overview-workspace">Opening workspace…</strong>
+          </p>
+        </header>
+
+        <section class="overview-intro" aria-labelledby="overview-intro-title">
+          <h2 id="overview-intro-title">Work with your sources</h2>
+          <p>Add files to your library, ask questions with citations, and build research reports from the evidence.</p>
+          <div class="overview-actions">
+            <a href="/#knowledge-base" class="button button-primary">
+              <svg class="icon" aria-hidden="true"><use href="/static/workspace-icons.svg#knowledge-base"/></svg>
+              Manage sources
+            </a>
+            <a href="/#ai-chat" class="button">Open AI Chat</a>
+          </div>
+        </section>
+
+        <dl class="overview-stats" aria-label="Workspace totals">
+          <div><dt>Sources</dt><dd id="overview-sources">—</dd></div>
+          <div><dt>Indexed passages</dt><dd id="overview-passages">—</dd></div>
+          <div><dt>Conversations</dt><dd id="overview-conversations">—</dd></div>
+          <div><dt>Saved passages</dt><dd id="overview-saved">—</dd></div>
+        </dl>
+
+        <div class="overview-grid">
+          <section aria-labelledby="overview-tools-title">
+            <h2 id="overview-tools-title" class="overview-section-title">Workspace tools</h2>
+            <div class="overview-tools">
+              <a class="overview-tool" href="/#knowledge-base">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#knowledge-base"/></svg>
+                <h3>Knowledge Base</h3>
+                <p>Upload files, track indexing progress, and manage source versions.</p>
+              </a>
+              <a class="overview-tool" href="/#ai-chat">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#ai-chat"/></svg>
+                <h3>AI Chat</h3>
+                <p>Ask general questions, follow up in a conversation, or check citations from your sources.</p>
+              </a>
+              <a class="overview-tool" href="/#deep-research">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#deep-research"/></svg>
+                <h3>Deep Research</h3>
+                <p>Compare evidence across sources and export a cited research report.</p>
+              </a>
+              <a class="overview-tool" href="/#knowledge-graph">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#knowledge-graph"/></svg>
+                <h3>Knowledge Graph</h3>
+                <p>Explore links between entities and open the passages behind them.</p>
+              </a>
+              <a class="overview-tool" href="/#data-analysis">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#data-analysis"/></svg>
+                <h3>Data Analysis</h3>
+                <p>Chat with a dataset, inspect calculations, and draft Python for custom questions.</p>
+              </a>
+              <a class="overview-tool" href="/#agent-monitor">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#agent-monitor"/></svg>
+                <h3>Agent Monitor</h3>
+                <p>Follow research stages and inspect search timing, model usage, and errors.</p>
+              </a>
+              <a class="overview-tool" href="/evaluation">
+                <svg class="icon overview-tool-icon" aria-hidden="true"><use href="/static/workspace-icons.svg#evaluation"/></svg>
+                <h3>Evaluation Lab</h3>
+                <p>Compare retrieval and answer quality on fixed benchmarks, then export the results.</p>
+              </a>
+            </div>
+          </section>
+          <section class="overview-recent" aria-labelledby="overview-recent-title">
+            <h2 id="overview-recent-title" class="overview-section-title">Recently indexed</h2>
+            <div class="overview-recent-panel">
+              <p id="overview-recent-status" class="status" role="status">Loading sources…</p>
+              <ul id="overview-recent-sources"></ul>
+              <a class="text-action" href="/#knowledge-base">View all sources</a>
+            </div>
+          </section>
         </div>
       </section>
       <section id="knowledge-base-view" class="workspace-view sources" aria-labelledby="knowledge-base-title" hidden>
@@ -245,15 +290,40 @@
       </section>
       <section id="data-analysis-view" class="workspace-view research-view" aria-labelledby="analysis-title" hidden>
         <header class="graph-heading">
-          <div><h1 id="analysis-title" tabindex="-1">Data Analysis</h1><p class="view-description">Profile datasets and inspect source code in your workspace.</p></div>
+          <div><h1 id="analysis-title" tabindex="-1">Data Analysis</h1><p class="view-description">Ask questions about a dataset, inspect the calculations, and draft Python for custom analysis.</p></div>
           <a href="/#knowledge-base" class="button">Manage sources</a>
         </header>
-        <div class="research-card">
-          <label for="analysis-source" class="label">Dataset or code file</label>
-          <select id="analysis-source" disabled></select>
-          <p id="analysis-status" class="status" role="status"></p>
-          <div id="analysis-profile"></div>
-        </div>
+        <section class="research-card analysis-assistant" aria-labelledby="analysis-assistant-title">
+          <header class="analysis-source-card">
+            <h2 id="analysis-assistant-title">Analysis chat</h2>
+            <label for="analysis-source" class="label">Source for this conversation</label>
+            <select id="analysis-source" disabled></select>
+            <p id="analysis-status" class="status" role="status"></p>
+            <details id="analysis-profile-panel" class="analysis-profile-panel" hidden>
+              <summary>Profile and preview</summary>
+              <div id="analysis-profile"></div>
+            </details>
+          </header>
+          <div class="analysis-conversation">
+            <div id="analysis-messages" class="analysis-messages" aria-live="polite"></div>
+            <form id="analysis-chat-form" class="analysis-chat-form">
+              <label for="analysis-question" class="sr-only">Question about the dataset</label>
+              <textarea id="analysis-question" rows="2" maxlength="800" required disabled
+                        placeholder="Ask about the selected dataset…"></textarea>
+              <div class="analysis-chat-actions">
+                <button id="analysis-ask" class="button button-primary" type="submit" disabled>Analyze source</button>
+                <button id="analysis-draft" class="button" type="submit" disabled>Draft Python</button>
+              </div>
+              <details class="analysis-model-options">
+                <summary>Python draft options</summary>
+                <label for="analysis-model" class="label">Model for Draft Python</label>
+                <select id="analysis-model"><option value="local">Local model</option></select>
+                <p id="analysis-model-note" class="format-help" hidden>Draft Python sends your question, the previous question, and the dataset schema to OpenAI. Nexus reads the file locally.</p>
+              </details>
+              <p id="analysis-chat-status" class="status" role="status"></p>
+            </form>
+          </div>
+        </section>
         <form id="python-form" class="research-form analysis-python">
           <h2>Isolated Python</h2>
           <p id="python-status" class="status" role="status"></p>
@@ -269,18 +339,45 @@
         <p id="planned-description"></p>
       </section>
       <section id="settings-view" class="workspace-view" aria-labelledby="settings-title" hidden>
-        <h1 id="settings-title" tabindex="-1">Settings</h1>
-        <div class="settings-section">
-          <h2>Local model</h2>
-          <p id="settings-model-status">Checking availability…</p>
-        </div>
-        <div class="settings-section">
-          <h2>OpenAI</h2>
-          <p id="settings-hosted-status">Checking availability…</p>
-        </div>
-        <div class="settings-section">
-          <h2>Chat search</h2>
-          <button id="open-chat-settings" class="button" type="button">Open search settings</button>
+        <header class="graph-heading">
+          <div><h1 id="settings-title" tabindex="-1">Settings</h1>
+            <p class="view-description">Check model availability, search options, and local workspace limits.</p></div>
+          <button id="refresh-settings" class="button" type="button">Refresh status</button>
+        </header>
+        <p id="settings-status" class="status" role="status"></p>
+        <div class="settings-grid">
+          <section class="settings-section">
+            <h2>Local model</h2>
+            <p id="settings-model-status">Checking availability…</p>
+            <p>Runs locally for AI Chat, Deep Research, and Python drafts.</p>
+            <code class="settings-command">pwsh -File .\scripts\local-generation.ps1</code>
+          </section>
+          <section class="settings-section">
+            <h2>OpenAI</h2>
+            <p id="settings-hosted-status">Checking configuration…</p>
+            <p>Set <code>OPENAI_API_KEY</code> and <code>NEXUS_OPENAI_BUDGET_USD</code> in the server environment. Choose the hosted model when you want to use it.</p>
+          </section>
+          <section class="settings-section">
+            <h2>Retrieval methods</h2>
+            <ul id="settings-retrieval" class="settings-list"></ul>
+            <p>Semantic search and reranking use optional local models.</p>
+            <button id="open-chat-settings" class="button" type="button">Open chat search settings</button>
+          </section>
+          <section class="settings-section">
+            <h2>Isolated Python</h2>
+            <p id="settings-python-status">Checking configuration…</p>
+            <p>Set <code>NEXUS_PYTHON_IMAGE</code> to a trusted local image pinned by digest. The sandbox runs without network access.</p>
+            <a href="/#data-analysis" class="text-action">Open Data Analysis</a>
+          </section>
+          <section class="settings-section">
+            <h2>Workspace limits</h2>
+            <dl id="settings-limits" class="settings-limits"></dl>
+          </section>
+          <section class="settings-section">
+            <h2>Data and privacy</h2>
+            <p>Local inference and dataset calculations run on this computer. Only hosted features that you select send requests to OpenAI.</p>
+            <p>Workspace data lives in the SQLite database configured by <code>NEXUS_DB</code>. The default path is <code>.nexus/nexus.sqlite3</code>.</p>
+          </section>
         </div>
       </section>
       <section id="ai-chat-view" class="main-panel" aria-labelledby="conversation-title">

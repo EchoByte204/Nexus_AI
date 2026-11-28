@@ -32,6 +32,7 @@ const evidenceSize = byId("evidence-size");
 const answerFormat = byId("answer-format");
 const answerModel = byId("answer-model");
 const recapPanel = byId("conversation-recap");
+const overviewNumber = new Intl.NumberFormat();
 const methodNames = {
   bm25: "Keyword (BM25)", dense: "Semantic", hybrid: "Hybrid", reranked: "Reranked hybrid", adaptive: "Adaptive",
 };
@@ -124,6 +125,51 @@ function status(id, text = "", error = false) {
   element.classList.toggle("error", error);
 }
 
+function renderModelSettings({ local_available: local, models, openai }) {
+  byId("settings-model-status").textContent = local
+    ? `${models.local.label} is ready.`
+    : "The local model is offline. Document excerpts and dataset calculations are available.";
+  byId("settings-hosted-status").textContent = openai.configured
+    ? `Configured. USD ${(openai.used_microusd / 1e6).toFixed(3)} reserved or used of the USD ${(openai.cap_microusd / 1e6).toFixed(2)} budget.`
+    : "Hosted inference is unavailable.";
+  analysisWorkspace.models(models);
+}
+
+async function refreshRuntimeSettings() {
+  const refresh = byId("refresh-settings");
+  if (refresh.disabled) return;
+  refresh.disabled = true;
+  status("settings-status", "Checking local configuration…");
+  try {
+    const state = await api("/settings");
+    renderModelSettings(state.generation);
+    byId("settings-retrieval").replaceChildren(...Object.entries(methodNames).map(([id, label]) => {
+      const row = node("li");
+      row.append(node("span", label), node("strong", state.retrieval[id] ? "Available" : "Needs local models"));
+      return row;
+    }));
+    byId("settings-python-status").textContent = state.python_configured
+      ? "Docker CLI and a digest-pinned image setting detected. The engine and image are checked when you run code."
+      : "Python execution needs Docker and a digest-pinned image setting.";
+    const limits = state.limits;
+    const mib = (bytes) => `${bytes / 1024 ** 2} MiB`;
+    byId("settings-limits").replaceChildren(...[
+      ["Source files", overviewNumber.format(limits.sources)],
+      ["Indexed passages", overviewNumber.format(limits.passages)],
+      ["Retained originals", mib(limits.original_bytes)],
+      ["Single upload", mib(limits.file_bytes)],
+      ["Active uploads", String(limits.queued_uploads)],
+      ["Dataset profiling", `${mib(limits.dataset_bytes)} · ${overviewNumber.format(limits.dataset_rows)} rows · ${limits.dataset_columns} columns`],
+      ["Sandbox execution", `${mib(limits.python_bytes)} input · ${limits.python_seconds} seconds`],
+    ].flatMap(([label, value]) => [node("dt", label), node("dd", value)]));
+    status("settings-status");
+  } catch (error) {
+    status("settings-status", error.message, true);
+  } finally {
+    refresh.disabled = false;
+  }
+}
+
 function path(id, resource) {
   return `/workspaces/${id}/${resource}`;
 }
@@ -198,6 +244,7 @@ function renderSaved(id) {
   const keys = new Set(saved.map((entry) => entry.id));
   count.hidden = !saved.length;
   count.textContent = saved.length;
+  byId("overview-saved").textContent = ready ? overviewNumber.format(saved.length) : "—";
   list.replaceChildren();
   if (!saved.length) list.append(node("p", "Save a cited passage to keep it here with your notes.", "inspector-empty"));
   for (const entry of saved) {
@@ -381,6 +428,7 @@ function showSection(focus = false) {
   }
   document.title = `Nexus AI · ${link.textContent}`;
   if (activeSection === "knowledge-graph") graphExplorer.open(workspace);
+  if (activeSection === "settings") void refreshRuntimeSettings();
   researchWorkspace.open(workspace, activeSection);
   analysisWorkspace.open(workspace, activeSection);
   uploadHistory.open(workspace, activeSection);
@@ -441,14 +489,37 @@ function syncButtons() {
   ask.disabled = question.disabled || !question.value.trim() || searches.has(activeThread);
 }
 
+function renderOverviewSources(id) {
+  byId("overview-sources").textContent = ready ? overviewNumber.format(sources.length) : "—";
+  const passages = sources.reduce((total, source) => total + source.passages, 0);
+  byId("overview-passages").textContent = ready ? overviewNumber.format(passages) : "—";
+  status("overview-recent-status", ready ? (sources.length ? "" : "No sources indexed yet.") : "Loading sources…");
+  const list = byId("overview-recent-sources");
+  list.replaceChildren();
+  if (!ready) return;
+  const recent = [...sources].sort((left, right) => right.created.localeCompare(left.created)).slice(0, 4);
+  for (const source of recent) {
+    const row = node("li");
+    const file = node("span", "", "file-icon");
+    file.append(icon("file"));
+    const info = node("div", "", "source-info");
+    const original = download(id, source.id, source.version, source.name);
+    original.setAttribute("aria-label", `Download ${source.name}, version ${source.version}`);
+    original.title = source.name;
+    const count = overviewNumber.format(source.passages);
+    const label = source.passages === 1 ? "passage" : "passages";
+    info.append(original, node("span", `Version ${source.version} · ${count} ${label}`));
+    row.append(file, info);
+    list.append(row);
+  }
+}
+
 function renderSources(id) {
   const list = byId("source-list");
   const count = byId("source-count");
   count.hidden = !ready;
   count.textContent = sources.length;
-  byId("overview-sources").textContent = ready
-    ? `${sources.length} ${sources.length === 1 ? "source" : "sources"} in this workspace`
-    : "Manage workspace sources";
+  renderOverviewSources(id);
   list.replaceChildren();
   if (ready && !sources.length) list.append(node("li", "No sources uploaded yet.", "format-help"));
   for (const source of sources) {
@@ -765,6 +836,7 @@ async function openWorkspace(id) {
     if (view === revision) thread.scrollTop = thread.scrollHeight;
   } catch (error) {
     if (view !== revision) return;
+    status("overview-recent-status", "Could not load workspace sources.", true);
     conversation.replaceChildren(node("p", error.message, "loading error"));
   } finally {
     if (view === revision) conversation.removeAttribute("aria-busy");
@@ -815,9 +887,7 @@ function updateConversationList() {
     return row;
   });
   conversationList.replaceChildren(...rows);
-  byId("overview-conversations").textContent = threads.length
-    ? `${threads.length} ${threads.length === 1 ? "conversation" : "conversations"} in this workspace`
-    : "Open conversations";
+  byId("overview-conversations").textContent = threads.length ? overviewNumber.format(threads.length) : "—";
   byId("conversation-title").textContent = threads.find((entry) => entry.id === activeThread)?.title || "Conversation";
   syncButtons();
 }
@@ -871,6 +941,7 @@ async function loadWorkspaces() {
     await openWorkspace(initial.id);
   } catch (error) {
     conversation.removeAttribute("aria-busy");
+    status("overview-recent-status", "Could not load the workspace.", true);
     status("workspace-selection-status", error.message, true);
     const retry = node("button", "Retry", "button");
     retry.addEventListener("click", loadWorkspaces);
@@ -1042,6 +1113,7 @@ byId("open-chat-settings").addEventListener("click", () => {
   }, { once: true });
   window.location.hash = "ai-chat";
 });
+byId("refresh-settings").addEventListener("click", () => void refreshRuntimeSettings());
 
 document.querySelector(".skip").addEventListener("click", (event) => {
   event.preventDefault();
@@ -1219,12 +1291,7 @@ api("/generation").then(({ available, local_available: local, models, openai }) 
   model.textContent = local ? "Local model ready" : "Quoted evidence available";
   model.classList.toggle("evidence-only", !local);
   model.hidden = false;
-  byId("settings-model-status").textContent = local
-    ? "Qwen2.5 0.5B Instruct is ready."
-    : "The local model is offline. Quoted evidence is available.";
-  byId("settings-hosted-status").textContent = openai.configured
-    ? `Configured. USD ${(openai.used_microusd / 1e6).toFixed(3)} reserved or used of the USD ${(openai.cap_microusd / 1e6).toFixed(2)} app budget.`
-    : "Add a server-side API key to enable hosted models.";
+  renderModelSettings({ local_available: local, models, openai });
   answerModel.replaceChildren(...Object.entries(models).map(([id, info]) =>
     new Option(info.label, id, id === "local", id === "local")
   ));

@@ -1,3 +1,4 @@
+import ast
 import asyncio
 import json
 import logging
@@ -18,10 +19,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import (
+    analysis_agent,
     answer_evaluation,
     conversations,
     data_analysis,
@@ -34,7 +36,7 @@ from .documents import FORMAT_NAMES, MAX_UPLOAD, DocumentError, validate_name
 from .evaluation import Dataset, compare_retrievers, run_benchmark
 from .evidence_context import ContextAssembler, EvidenceSize, context_item
 from .generation import AnswerProvider, ChatTurn, GenerationError, answer_question
-from .ingestion import Ingestion
+from .ingestion import MAX_WAITING_FILES, Ingestion
 from .model_gateway import ModelChoice, ModelGateway
 from .reranking import PassageReranker, RetrievalUnavailable
 from .research import Research, ResearchMode
@@ -90,6 +92,16 @@ class ResearchInput(BaseModel):
 class PythonInput(BaseModel):
     code: str = Field(min_length=1, max_length=12_000)
     source_id: str | None = Field(default=None, max_length=64)
+    source_version: int | None = Field(default=None, ge=1)
+
+
+class AnalysisQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=800)
+    source_version: int = Field(ge=1)
+    previous: analysis_agent.Plan | None = None
+    previous_question: str = Field(default="", max_length=800)
+    draft: bool = False
+    model: ModelChoice = "local"
 
 
 def create_app(database: Path | None = None, answer_provider: AnswerProvider | None = None) -> FastAPI:
@@ -208,6 +220,21 @@ def create_app(database: Path | None = None, answer_provider: AnswerProvider | N
     @app.get("/api/generation")
     def generation_settings():
         return gateway.settings()
+
+    @app.get("/api/settings")
+    def runtime_settings():
+        return {
+            "generation": gateway.settings(),
+            "retrieval": available_strategies(semantic, reranker),
+            "python_configured": python_sandbox.configured(),
+            "limits": {
+                "sources": knowledge.MAX_SOURCES, "passages": knowledge.MAX_WORKSPACE_CHUNKS,
+                "original_bytes": knowledge.MAX_WORKSPACE_BYTES, "file_bytes": MAX_UPLOAD,
+                "queued_uploads": MAX_WAITING_FILES, "dataset_bytes": data_analysis.MAX_ANALYSIS_BYTES,
+                "dataset_rows": data_analysis.MAX_ROWS, "dataset_columns": data_analysis.MAX_COLUMNS,
+                "python_bytes": python_sandbox.MAX_INPUT, "python_seconds": python_sandbox.EXECUTION_SECONDS,
+            },
+        }
 
     @app.get("/api/health")
     def health():
@@ -328,11 +355,64 @@ def create_app(database: Path | None = None, answer_provider: AnswerProvider | N
             source = analysis_source(conn, workspace, form.source_id) if form.source_id else None
         if source and not source["name"].lower().endswith((".csv", ".json")):
             raise HTTPException(422, "Choose a CSV or JSON dataset for Python input.")
+        if form.source_version is not None and (not source or source["version"] != form.source_version):
+            raise HTTPException(409, "The dataset changed. Reload it before running this code.")
         try:
             columns, rows = data_analysis.table(source["name"], source["original"]) if source else ([], [])
             return python_sandbox.run(form.code, columns, rows)
         except (data_analysis.AnalysisError, UnicodeDecodeError) as error:
             raise HTTPException(422, str(error)) from None
+
+    @app.post("/api/workspaces/{workspace}/analysis/{source}/chat")
+    def chat_about_dataset(workspace: str, source: str, form: AnalysisQuestion):
+        with store.connect() as conn:
+            require_workspace(conn, workspace)
+            item = analysis_source(conn, workspace, source)
+        if item["version"] != form.source_version:
+            raise HTTPException(409, "The dataset changed. Reload it before asking another question.")
+        if not item["name"].lower().endswith((".csv", ".json")):
+            raise HTTPException(422, "Select a CSV or JSON dataset to ask questions about its records.")
+        question = form.question.strip()
+        if not question:
+            raise HTTPException(422, "Enter a question about the dataset.")
+        try:
+            columns, rows = data_analysis.table(item["name"], item["original"])
+            plan = None if form.draft else analysis_agent.interpret(question, columns, form.previous)
+            if plan:
+                return {"plan": plan.model_dump(), "result": analysis_agent.analyze(plan, columns, rows)}
+        except (data_analysis.AnalysisError, UnicodeDecodeError) as error:
+            raise HTTPException(422, str(error)) from None
+        payload = {
+            "question": question, "previous_question": form.previous_question,
+            "columns": [column[:120] for column in columns[:30]], "column_count": len(columns),
+            "record_count": len(rows),
+        }
+        try:
+            if form.model == "local" or not form.draft:
+                reply = getattr(gateway.local, "structured_reply", None)
+                if reply is None:
+                    raise GenerationError("The local model does not support Python drafts.")
+                content = reply(analysis_agent.DRAFT_SYSTEM, payload, analysis_agent.Draft.model_json_schema())
+            else:
+                schema = {
+                    "type": "object", "additionalProperties": False, "required": ["code", "method"],
+                    "properties": {"code": {"type": "string"}, "method": {"type": "string"}},
+                }
+                inference = gateway.structured(
+                    workspace, "nexus_analysis_draft", analysis_agent.DRAFT_SYSTEM, payload, schema,
+                )
+                if inference.status != "succeeded":
+                    raise GenerationError("The selected model did not produce a complete draft.")
+                content = inference.content
+            draft = analysis_agent.Draft.model_validate_json(content)
+            if not draft.code:
+                raise HTTPException(422, "Ask a question about the selected dataset and its columns.")
+            ast.parse(draft.code)
+            return {"draft": draft.model_dump(), "source_version": item["version"]}
+        except GenerationError as error:
+            raise HTTPException(503, str(error)) from None
+        except (ValidationError, SyntaxError, RecursionError) as error:
+            raise HTTPException(422, "The model returned an unusable Python draft. Try a more specific question.") from error
 
     @app.get("/api/workspaces/{workspace}/graph")
     def graph_nodes(
