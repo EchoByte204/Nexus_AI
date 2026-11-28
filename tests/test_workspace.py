@@ -21,6 +21,7 @@ from nexus.evidence_context import ContextAssembler
 from nexus.generation import Completion, answer_question
 from nexus.ingestion import Ingestion
 from nexus.reranking import PassageReranker
+from nexus.research import Research
 from nexus.retrieval import quotation
 from nexus.semantic import SemanticSearch
 from nexus.store import SCHEMA
@@ -380,7 +381,7 @@ def test_ai_chat_handles_general_followups_and_document_questions_in_one_thread(
         assert other["id"] != events[-1]["exchange"]["id"]
 
 
-def test_research_run_retains_trace_and_revokes_unavailable_evidence(client):
+def test_research_run_retains_trace_and_revokes_unavailable_evidence(client, tmp_path):
     home = workspace_home(client)
     first = upload(client, home, "guide.txt", b"Guest accounts expire after 14 days.").json()
     upload(client, home, "policy.txt", b"Guest accounts expire after 21 days.")
@@ -404,9 +405,29 @@ def test_research_run_retains_trace_and_revokes_unavailable_evidence(client):
     assert len(run["evidence"]) == 2
     other = client.post("/api/workspaces", json={"name": "Another project"}).json()["id"]
     assert client.get(f"/api/workspaces/{other}/research/{run_id}").status_code == 404
+    assert client.delete(f"/api/workspaces/{other}/research/{run_id}").status_code == 404
     assert client.delete(f"{home}/sources/{first['id']}").status_code == 204
     final = client.get(url).json()
     assert len(final["evidence"]) == 1 and not final["report"]["disagreements"]
+    assert client.delete(url).status_code == 204
+    assert client.get(url).status_code == client.delete(url).status_code == 404
+    assert client.get(f"{home}/research").json() == []
+    assert len(client.get(f"{home}/sources").json()) == 1
+    with closing(sqlite3.connect(tmp_path / "workspace.sqlite3")) as conn:
+        assert conn.execute("SELECT 1 FROM research_events WHERE run_id = ?", (run_id,)).fetchone() is None
+        assert conn.execute("SELECT 1 FROM research_evidence WHERE run_id = ?", (run_id,)).fetchone() is None
+
+
+def test_active_research_cannot_be_deleted(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(Research, "_claim", lambda _self: None)
+    home = workspace_home(client)
+    run_id = client.post(f"{home}/research", json={"question": "Pending research"}).json()["id"]
+    url = f"{home}/research/{run_id}"
+    assert client.delete(url).status_code == 409
+    with closing(sqlite3.connect(tmp_path / "workspace.sqlite3")) as conn, conn:
+        conn.execute("UPDATE research_runs SET status = 'running' WHERE id = ?", (run_id,))
+    assert client.delete(url).status_code == 409
+    assert client.get(url).json()["status"] == "running"
 
 
 def test_dataset_and_code_inspection_uses_only_workspace_sources(client):

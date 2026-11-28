@@ -116,7 +116,7 @@ Use **+** beside **Conversations** to create a thread. The title menu lets you r
 
 Enter a question in **Deep Research**, then choose **Analytical** or **Deep research**, the model, and the retrieval strategy. Nexus saves the run and evidence as it progresses through planning, retrieval, analysis, verification, and report writing. **Agent Monitor** shows the stages, and active runs can be cancelled.
 
-Review the cited passages before relying on a finding. Nexus flags a potential disagreement when matching statements in different sources give different values. Download a finished report as Markdown.
+Review the cited passages before relying on a finding. Nexus flags a potential disagreement when matching statements in different sources give different values. Download a finished report as Markdown. To remove a finished run, select **Delete** beside it in **Research runs** and confirm. This removes the saved report and its trace from Agent Monitor and keeps the original source files.
 
 ### Explore the graph or analyze a file
 
@@ -178,6 +178,6 @@ The current implementation uses FastAPI, SQLite, a JavaScript browser UI, local 
 Invoke-RestMethod 'http://127.0.0.1:8765/api/health'
 ```
 
-The latest recorded local run passed 24 regression tests. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
+The latest recorded local run passed 25 regression tests. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
 
 All seven workspaces are available in the local build. Shared accounts and roles, PostgreSQL and Redis infrastructure, production deployment, parallel specialist execution, and broader evaluations are still planned. See the [roadmap](PLANS.md), [product requirements](docs/requirements/product.md), and [engineering rules](AGENTS.md).

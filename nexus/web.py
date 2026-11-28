@@ -277,6 +277,16 @@ def create_app(database: Path | None = None, answer_provider: AnswerProvider | N
             raise HTTPException(404, "Research run not found.")
         return research.get(workspace, run)
 
+    @app.delete("/api/workspaces/{workspace}/research/{run}", status_code=204)
+    def delete_research(workspace: str, run: str):
+        with store.connect() as conn:
+            require_workspace(conn, workspace)
+        result = research.delete(workspace, run)
+        if result == "missing":
+            raise HTTPException(404, "Research run not found.")
+        if result == "active":
+            raise HTTPException(409, "Cancel this run or wait for it to finish before deleting it.")
+
     @app.get("/api/workspaces/{workspace}/sources")
     def sources(workspace: str):
         with store.connect() as conn:

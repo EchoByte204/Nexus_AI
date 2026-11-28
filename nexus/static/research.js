@@ -68,8 +68,10 @@ export function createResearchWorkspace(api) {
   let request;
   let timer;
   let signature = "";
+  const deleting = new Set();
   const form = byId("research-form");
   const model = byId("research-model");
+  const runStatus = byId("research-run-status");
 
   function resource(id = "") {
     return "/workspaces/" + encodeURIComponent(workspace) + "/research" + id;
@@ -161,8 +163,38 @@ export function createResearchWorkspace(api) {
     target.append(trace);
   }
 
+  async function deleteRun(run, control) {
+    if (deleting.has(run.id) || !window.confirm(`Delete “${run.question}” and its report and execution history?`)) {
+      return;
+    }
+    const owner = workspace;
+    const restoreFocus = document.activeElement === control;
+    deleting.add(run.id);
+    control.disabled = true;
+    runStatus.textContent = "";
+    runStatus.classList.remove("error");
+    try {
+      await api(resource("/" + run.id), { method: "DELETE" });
+    } catch (error) {
+      if (workspace === owner) {
+        runStatus.textContent = error.message;
+        runStatus.classList.add("error");
+        byId("research-runs").querySelector(`[data-delete-run="${run.id}"]`)?.removeAttribute("disabled");
+      }
+      return;
+    } finally {
+      deleting.delete(run.id);
+    }
+    if (workspace !== owner) return;
+    runStatus.textContent = "Research run deleted.";
+    await update();
+    if (restoreFocus && workspace === owner && view === "deep-research" && document.activeElement === document.body) {
+      (byId("research-runs").querySelector('[aria-current="true"]') || byId("research-question")).focus();
+    }
+  }
+
   function renderList(runs, parent) {
-    const current = [...parent.querySelectorAll("button")].map((control) => control.dataset.signature).join("|");
+    const current = [...parent.querySelectorAll(".research-run")].map((control) => control.dataset.signature).join("|");
     const next = runs.map((run) => [run.id, run.status, selection === run.id].join(":")).join("|");
     if (current === next && parent.childElementCount) return;
     parent.replaceChildren();
@@ -176,7 +208,17 @@ export function createResearchWorkspace(api) {
       control.dataset.signature = [run.id, run.status, selection === run.id].join(":");
       if (run.id === selection) control.setAttribute("aria-current", "true");
       control.append(node("span", run.status, "research-kind"));
-      parent.append(control);
+      const row = node("div", "", "research-run-row");
+      row.append(control);
+      if (view === "deep-research" && !active.has(run.status)) {
+        const remove = button("Delete", () => void deleteRun(run, remove));
+        remove.className = "button button-quiet research-delete";
+        remove.dataset.deleteRun = run.id;
+        remove.setAttribute("aria-label", "Delete research run: " + run.question);
+        remove.disabled = deleting.has(run.id);
+        row.append(remove);
+      }
+      parent.append(row);
     }
   }
 
@@ -203,11 +245,15 @@ export function createResearchWorkspace(api) {
           signature = next;
         }
       } else {
+        signature = "";
         target.replaceChildren(node("p", "Start a research run to see its evidence and progress.", "status"));
       }
       if (runs.some((run) => active.has(run.status))) timer = setTimeout(() => void update(), 900);
     } catch (error) {
-      if (!interval.signal.aborted) showError(target, error.message);
+      if (!interval.signal.aborted) {
+        signature = "";
+        showError(target, error.message);
+      }
     }
   }
 
@@ -244,6 +290,8 @@ export function createResearchWorkspace(api) {
         selection = "";
         byId("research-question").value = "";
         byId("research-form-status").textContent = "";
+        runStatus.textContent = "";
+        runStatus.classList.remove("error");
         for (const element of ["research-runs", "monitor-runs", "research-report", "monitor-run"]) byId(element).replaceChildren();
       }
       view = section;

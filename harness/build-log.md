@@ -162,3 +162,9 @@ All 23 regression tests, Ruff, and JavaScript syntax checks passed. Edge tested 
 The existing composer handles greetings, general model replies, and questions about workspace sources. Recent general chat turns stay scoped to the active conversation. Source requests retain citations and abstain when evidence is missing. Existing API callers retain their source-first behavior unless they opt into automatic routing.
 
 All 24 regression tests, Ruff, and the JavaScript syntax check passed. Edge with the local Qwen model answered a general question and recalled a name after reload in a temporary workspace. The same composer showed cited evidence for a document question and abstained on an unsupported one. Hosted chat was verified with a mock. The first restart attempt failed to resolve a unique Python command. The corrected restart loaded the chat schema and verified the existing workspaces, local model availability, and hosted budget settings.
+
+## Research run deletion
+
+Deep Research now gives each finished run a Delete button with confirmation. Deleting the run removes its saved report, citations, and execution trace. Queued and running jobs remain protected.
+
+All 25 regression tests, Ruff, and the JavaScript syntax check passed. Edge verified dismissing the confirmation, deleting selected and unselected finished runs, updating Agent Monitor, and restoring keyboard focus on mobile. The live server loaded the new route with the same workspaces and model settings. All deletion tests used temporary workspaces.

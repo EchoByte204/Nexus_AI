@@ -163,6 +163,18 @@ class Research:
         self._wake.set()
         return True
 
+    def delete(self, workspace: str, run: str) -> Literal["deleted", "missing", "active"]:
+        with self.store.connect(write=True) as conn:
+            row = conn.execute(
+                "SELECT status FROM research_runs WHERE id = ? AND workspace_id = ?", (run, workspace),
+            ).fetchone()
+            if row is None:
+                return "missing"
+            if row["status"] in {"queued", "running"}:
+                return "active"
+            conn.execute("DELETE FROM research_runs WHERE id = ? AND workspace_id = ?", (run, workspace))
+            return "deleted"
+
     def _work(self) -> None:
         while not self._stop.is_set():
             try:
