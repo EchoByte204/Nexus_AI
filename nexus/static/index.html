@@ -306,8 +306,8 @@
         </div>
         <div class="composer-area">
           <form id="question-form" class="composer">
-            <label for="question" class="sr-only">Ask your sources</label>
-            <textarea id="question" rows="2" placeholder="Ask anything about your sources…" maxlength="800" disabled required></textarea>
+            <label for="question" class="sr-only">Message Nexus</label>
+            <textarea id="question" rows="2" placeholder="Message Nexus…" maxlength="800" disabled required></textarea>
             <div class="composer-actions">
               <div class="composer-controls">
                 <button id="attach-sources" class="button button-quiet icon-button" type="button" aria-label="Attach sources" title="Attach sources" disabled>
@@ -342,7 +342,7 @@
                     <select id="answer-model" aria-describedby="model-help">
                       <option value="local">Qwen2.5 0.5B Instruct</option>
                     </select>
-                    <p id="model-help" class="format-help" hidden>Grounded answers send this question and selected passages to OpenAI.</p>
+                    <p id="model-help" class="format-help" hidden>OpenAI receives the question and selected passages for grounded answers, or recent chat turns for general answers.</p>
                   </div>
                 </details>
               </div>

@@ -7,7 +7,7 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -36,6 +36,13 @@ SYSTEM = (
     "Example: question 'When does the shop open?', evidence E2 'The shop opens at 08:30.' produces "
     "{\"claims\":[{\"text\":\"The shop opens at 08:30.\",\"ref\":\"E2\",\"quote\":\"The shop opens at 08:30.\"}]}."
 )
+CHAT_SYSTEM = (
+    "You are Nexus, an AI assistant. Answer the latest question directly in plain language. "
+    "Use the recent conversation to resolve follow-ups and remember details the user gave. "
+    "If a reference is unclear, ask a brief clarifying question. Admit uncertainty when appropriate. "
+    "You have no workspace documents in this request. Never imply that you read files or invent citations. "
+    "Keep the reply concise. Return a JSON object with the single key reply."
+)
 logger = logging.getLogger(__name__)
 
 
@@ -51,8 +58,25 @@ class Draft(BaseModel):
     claims: list[Claim] = Field(max_length=3)
 
 
+class ChatTurn(TypedDict):
+    question: str
+    reply: str
+
+
+class ChatDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    reply: str = Field(min_length=1, max_length=2400)
+
+
 class GenerationError(RuntimeError):
     pass
+
+
+def parse_chat_reply(content: str) -> str:
+    try:
+        return ChatDraft.model_validate_json(content).reply
+    except ValidationError as error:
+        raise GenerationError("The model did not return a usable chat reply.") from error
 
 
 @dataclass(frozen=True)
@@ -78,6 +102,8 @@ class AnswerProvider(Protocol):
     def ready(self) -> bool: ...
 
     def complete(self, question: str, evidence: list[PackedPassage]) -> Completion: ...
+
+    def chat(self, question: str, history: list[ChatTurn]) -> str: ...
 
 
 def _normalized(text: str) -> str:
@@ -240,37 +266,67 @@ class LocalLlama:
         finally:
             self._lock.release()
 
+    def _prompt_tokens(self, key: str, deadline: float, system: str, payload: dict) -> list[int]:
+        content = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
+        formatted = self._request("/apply-template", key, min(4, deadline - monotonic()), {"messages": messages})
+        return self._request("/tokenize", key, min(4, deadline - monotonic()), {
+            "content": formatted["prompt"], "add_special": True, "parse_special": True,
+        })["tokens"]
+
+    def _infer(self, key: str, deadline: float, tokens: list[int], schema: dict) -> dict:
+        output = self._request("/completion", key, deadline - monotonic(), {
+            "prompt": tokens, "n_predict": OUTPUT_LIMIT, "temperature": 0,
+            "stream": False, "cache_prompt": False, "json_schema": schema,
+        })
+        if output.get("truncated") or output.get("stop_type") == "limit":
+            raise GenerationError("The local model did not finish within its token limit.")
+        return output
+
     def _complete(self, question: str, evidence: list[PackedPassage]) -> Completion:
         deadline = monotonic() + 45
         key = self._key()
         shortlist = evidence[:]
-        # Send the template's exact token IDs to inference so counting and execution agree.
         try:
             models = self._request("/v1/models", key, 0.6)
             if not any(item["id"] == MODEL for item in models["data"]):
                 raise GenerationError("The configured local model is not available.")
             while shortlist:
-                payload = json.dumps({"question": question, "evidence": shortlist}, ensure_ascii=False)
-                payload = payload.replace("<", "\\u003c")
-                messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": payload}]
-                formatted = self._request("/apply-template", key, min(4, deadline - monotonic()), {"messages": messages})
-                tokens = self._request("/tokenize", key, min(4, deadline - monotonic()), {
-                    "content": formatted["prompt"], "add_special": True, "parse_special": True,
-                })["tokens"]
+                tokens = self._prompt_tokens(key, deadline, SYSTEM, {"question": question, "evidence": shortlist})
                 if len(tokens) + OUTPUT_LIMIT <= MODEL_WINDOW:
                     break
                 shortlist.pop()
             else:
                 raise GenerationError("No evidence fits the model window.")
-            output = self._request("/completion", key, deadline - monotonic(), {
-                "prompt": tokens, "n_predict": OUTPUT_LIMIT, "temperature": 0,
-                "stream": False, "cache_prompt": False, "json_schema": Draft.model_json_schema(),
-            })
-            if output.get("truncated") or output.get("stop_type") == "limit":
-                raise GenerationError("The local model did not finish within its token limit.")
+            output = self._infer(key, deadline, tokens, Draft.model_json_schema())
             return Completion(
                 output["content"], len(tokens), int(output["tokens_predicted"]),
                 frozenset(item["ref"] for item in shortlist),
             )
         except (KeyError, TypeError, ValueError) as error:
             raise GenerationError("The local model returned an unexpected response.") from error
+
+    def chat(self, question: str, history: list[ChatTurn]) -> str:
+        if not self._lock.acquire(blocking=False):
+            raise GenerationError("The local model is busy. Try again shortly.")
+        try:
+            deadline = monotonic() + 45
+            try:
+                key = self._key()
+                models = self._request("/v1/models", key, 0.6)
+            except GenerationError:
+                models = {"data": []}
+            if not any(item["id"] == MODEL for item in models["data"]):
+                raise GenerationError("Start the local model to chat, or select a configured model in Search settings.")
+            for start in range(len(history) + 1):
+                tokens = self._prompt_tokens(key, deadline, CHAT_SYSTEM, {
+                    "recent_conversation": history[start:], "latest_question": question,
+                })
+                if len(tokens) + OUTPUT_LIMIT <= MODEL_WINDOW:
+                    output = self._infer(key, deadline, tokens, ChatDraft.model_json_schema())
+                    return parse_chat_reply(output["content"])
+            raise GenerationError("The question is too long for the local model.")
+        except (KeyError, TypeError, ValueError) as error:
+            raise GenerationError("The local model returned an unexpected response.") from error
+        finally:
+            self._lock.release()

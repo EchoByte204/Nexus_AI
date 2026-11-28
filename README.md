@@ -76,14 +76,14 @@ Remove-Variable nexusKey
 
 Start or restart Nexus from that terminal. In **AI Chat → Search settings → Answer model**, choose **OpenAI GPT-6.2 Sol**. Deep Research and the answer benchmark have their own model selectors.
 
-Hosted answers and research send the question and selected passages to OpenAI. Visual extraction sends the selected image or rendered PDF pages. The answer benchmark uses fictional evidence. Local retrieval and local inference run on your computer.
+When you select OpenAI, grounded answers and research send the question and selected passages. General chat sends the question and recent general chat turns from the active conversation. Visual extraction sends the selected image or rendered PDF pages. The answer benchmark uses fictional evidence. Local retrieval and local inference run on your computer.
 
 ## Workspaces
 
 | Workspace | What you can do |
 | --- | --- |
 | **Knowledge Base** | Add sources, inspect indexing status, cancel uploads, retry eligible failures, and download source versions. |
-| **AI Chat** | Ask questions about sources, follow up in a thread, switch retrieval strategies, compare sources, and reopen citations. |
+| **AI Chat** | Chat with Nexus, ask questions about sources, follow up in a thread, compare sources, and reopen citations. |
 | **Deep Research** | Queue a multi-pass research run, review cited findings and potential disagreements, and download the report as Markdown. |
 | **Knowledge Graph** | Search entities and documents, follow connections on the map, and open the passage behind a connection. |
 | **Data Analysis** | Profile CSV and JSON, preview rows, chart numeric distributions, and inspect source code. |
@@ -102,7 +102,9 @@ Uploading changed content under the same filename creates a new source version. 
 
 ### Ask and inspect an answer
 
-1. Open **AI Chat**, choose **Grounded answer** or **Quoted evidence**, and ask a question about sources in the selected workspace.
+Use **AI Chat** for both general questions and document questions. Try “Hi,” “What is photosynthesis?” or “What does my document say about guest accounts?” Nexus uses recent turns in the active conversation for general follow-ups. General model replies are labeled **General answer**. Start the local model for generated general replies, or pick a configured OpenAI model in **Search settings**.
+
+1. To ask about a specific source, mention your document or filename. Choose **Grounded answer** or **Quoted evidence** to control how Nexus presents source results.
 2. Open **Search settings** to choose a retrieval method, adjust **Evidence size**, or select **Compare sources**.
 3. Select a citation such as **E1**, or select **View evidence**. The **Details** panel shows the original passage, its location and version, and the evidence budget. Use it to save a passage with a note or open the conversation recap.
 
@@ -176,6 +178,6 @@ The current implementation uses FastAPI, SQLite, a JavaScript browser UI, local 
 Invoke-RestMethod 'http://127.0.0.1:8765/api/health'
 ```
 
-The latest recorded local run passed 23 regression tests. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
+The latest recorded local run passed 24 regression tests. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
 
 All seven workspaces are available in the local build. Shared accounts and roles, PostgreSQL and Redis infrastructure, production deployment, parallel specialist execution, and broader evaluations are still planned. See the [roadmap](PLANS.md), [product requirements](docs/requirements/product.md), and [engineering rules](AGENTS.md).

@@ -3,6 +3,7 @@ import json
 import sqlite3
 import uuid
 from collections.abc import Iterable
+from typing import Literal
 
 from fastapi import HTTPException
 
@@ -16,7 +17,7 @@ from .evidence_context import (
     EvidenceSize,
     context_item,
 )
-from .generation import Answer
+from .generation import Answer, ChatTurn
 from .retrieval import AdaptiveTrace, Candidate, quotation
 from .semantic import VECTOR_KEY, Strategy
 from .store import LATEST_VERSION as LATEST
@@ -25,6 +26,7 @@ MAX_WORKSPACE_BYTES = 64 * 1024**2
 MAX_WORKSPACE_CHUNKS = 3000
 MAX_SOURCES = 100
 MAX_EXCHANGES = 100
+CHAT_HISTORY_LIMIT = 6
 
 
 def already_visual(conn: sqlite3.Connection, workspace: str, name: str, original: bytes) -> dict | None:
@@ -124,6 +126,16 @@ def get_evidence(conn: sqlite3.Connection, workspace: str, ids: Iterable[str]) -
 
 
 def render_exchange(conn: sqlite3.Connection, workspace: str, row: sqlite3.Row) -> dict:
+    exchange = {
+        "id": row["id"], "question": row["question"], "mode": row["mode"],
+        "follow_up_to": row["follow_up_to"], "strategy": row["strategy"], "created": row["created"],
+    }
+    if row["mode"] == "chat":
+        chat = conn.execute(
+            "SELECT reply AS text, model FROM exchange_chat_replies WHERE exchange_id = ?", (row["id"],),
+        ).fetchone()
+        return {**exchange, "chat": dict(chat), "summary": chat["text"], "evidence": [],
+                "context": None, "generated": None}
     evidence = get_evidence(conn, workspace, json.loads(row["evidence_ids"]))
     context = json.loads(row["context_details"]) if row["context_details"] is not None else None
     refs = {entry["id"]: entry["ref"] for entry in context["entries"] if entry["included"]} if context else {}
@@ -142,9 +154,7 @@ def render_exchange(conn: sqlite3.Connection, workspace: str, row: sqlite3.Row) 
     else:
         summary = "These passages are the closest matches in your sources."
     return {
-        "id": row["id"], "question": row["question"], "mode": row["mode"],
-        "follow_up_to": row["follow_up_to"],
-        "strategy": row["strategy"], "created": row["created"], "summary": summary,
+        **exchange, "summary": summary,
         "evidence": [
             {
                 **item,
@@ -228,6 +238,24 @@ def history(conn: sqlite3.Connection, workspace: str, thread: str, *, limit: int
     return [render_exchange(conn, workspace, row) for row in reversed(rows)]
 
 
+def recent_chat(
+    conn: sqlite3.Connection, workspace: str, thread: str,
+) -> tuple[list[ChatTurn], Literal["chat", "source"] | None]:
+    rows = conn.execute(
+        """SELECT e.mode, e.question, c.reply FROM exchanges e
+           LEFT JOIN exchange_chat_replies c ON c.exchange_id = e.id
+           WHERE e.workspace_id = ? AND e.conversation_id = ? AND (c.model IS NOT NULL OR e.mode != 'chat')
+           ORDER BY e.id DESC LIMIT ?""",
+        (workspace, thread, CHAT_HISTORY_LIMIT),
+    ).fetchall()
+    turns: list[ChatTurn] = [
+        {"question": row["question"], "reply": row["reply"][:600]}
+        for row in reversed(rows) if row["reply"] is not None
+    ]
+    latest = ("chat" if rows[0]["mode"] == "chat" else "source") if rows else None
+    return turns, latest
+
+
 def search_inputs(conn: sqlite3.Connection, workspace: str) -> list[Candidate]:
     rows = conn.execute(
         f"""SELECT c.id, s.id AS source_id, c.body
@@ -282,6 +310,23 @@ def record_exchange(
         context["adaptive"] = adaptive
     included = [entry["id"] for entry in context["entries"] if entry["included"]]
     encoded = json.dumps(context)
+    row = _insert_exchange(conn, workspace, thread, question, mode, strategy, included, encoded, follow_up_to)
+    conn.execute("INSERT INTO exchange_contexts VALUES (?, ?)", (row["id"], encoded))
+    return render_exchange(conn, workspace, row)
+
+
+def record_chat(
+    conn: sqlite3.Connection, workspace: str, thread: str, question: str, reply: str, model: str | None,
+) -> dict:
+    row = _insert_exchange(conn, workspace, thread, question, "chat", "bm25", [], None, None)
+    conn.execute("INSERT INTO exchange_chat_replies VALUES (?, ?, ?)", (row["id"], reply, model))
+    return render_exchange(conn, workspace, row)
+
+
+def _insert_exchange(
+    conn: sqlite3.Connection, workspace: str, thread: str, question: str, mode: str, strategy: Strategy,
+    included: list[str], encoded: str | None, follow_up_to: int | None,
+) -> sqlite3.Row:
     if follow_up_to is not None and not conn.execute(
         "SELECT 1 FROM exchanges WHERE conversation_id = ? AND id = ?", (thread, follow_up_to),
     ).fetchone():
@@ -292,13 +337,12 @@ def record_exchange(
            RETURNING *, ? AS context_details""",
         (workspace, thread, follow_up_to, question, mode, strategy, json.dumps(included), encoded),
     ).fetchone()
-    conn.execute("INSERT INTO exchange_contexts VALUES (?, ?)", (row["id"], encoded))
     conn.execute(
         """DELETE FROM exchanges WHERE conversation_id = ? AND id IN
            (SELECT id FROM exchanges WHERE conversation_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?)""",
         (thread, thread, MAX_EXCHANGES),
     )
-    return render_exchange(conn, workspace, row)
+    return row
 
 
 def describe_context(conn: sqlite3.Connection, workspace: str, exchange_id: int) -> dict:

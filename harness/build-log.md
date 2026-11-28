@@ -156,3 +156,9 @@ All 23 regression tests, Ruff checks, and README file-link checks passed. A depe
 Refined the shared sidebar, chat composer, citation drawer, workspace pages, and Evaluation Lab with consistent typography, colors, controls, and spacing. Overview now links directly to all seven workspaces. Changes to navigation code are limited to rendering icons.
 
 All 23 regression tests, Ruff, and JavaScript syntax checks passed. Edge tested synthetic uploads and original downloads, chat and citation access, keyboard tab navigation, conversation deletion, CSV analysis, and the validation benchmark and export in a temporary workspace. All routes fit at 320, 390, 768, 1024, and 1180 pixels wide, and desktop and mobile captures received visual review. The benchmark used local tools. A full accessibility audit and other browser engines remain unverified.
+
+## General conversation in AI Chat
+
+The existing composer handles greetings, general model replies, and questions about workspace sources. Recent general chat turns stay scoped to the active conversation. Source requests retain citations and abstain when evidence is missing. Existing API callers retain their source-first behavior unless they opt into automatic routing.
+
+All 24 regression tests, Ruff, and the JavaScript syntax check passed. Edge with the local Qwen model answered a general question and recalled a name after reload in a temporary workspace. The same composer showed cited evidence for a document question and abstained on an unsupported one. Hosted chat was verified with a mock. The first restart attempt failed to resolve a unique Python command. The corrected restart loaded the chat schema and verified the existing workspaces, local model availability, and hosted budget settings.

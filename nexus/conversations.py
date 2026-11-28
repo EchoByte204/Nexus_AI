@@ -13,6 +13,22 @@ MEMORY_LOOKBACK = 8
 REFERENCE = re.compile(r"\b(?:it|its|they|them|those|these|former|latter)\b", re.IGNORECASE)
 CONTINUATION = re.compile(r"^(?:and\b|what else\b|how long\b|how many\b|how much\b|when\b)", re.IGNORECASE)
 PIVOT = re.compile(r"^(?:what|how) about\b", re.IGNORECASE)
+SOURCE_REQUEST = re.compile(
+    r"\b(?:(?:my|our|this|these|those|uploaded|attached|provided)\s+(?:uploaded\s+)?"
+    r"(?:sources?|documents?|files?|slides?|pdfs?|notes?|attachments?|reports?|spreadsheets?|datasets?|workspace)"
+    r"|(?:from|in|according to|based on|summarize|cite)\s+the\s+"
+    r"(?:sources?|documents?|files?|slides?|pdfs?|notes?|attachments?|reports?|spreadsheets?|datasets?)"
+    r"|[\w-]+\.(?:pdf|docx|pptx|txt|md|csv|json|py|js|ts|sql|html)\b)",
+    re.IGNORECASE,
+)
+CHAT_FOLLOW_UP = re.compile(
+    r"^(?:(?:can|could|would) you\s+)?(?:"
+    r"(?:explain|describe|rephrase|expand on|summarize) (?:it|that)(?:\s+.+)?"
+    r"|(?:please )?(?:continue|go on|tell me more(?: about (?:it|that))?"
+    r"|(?:give|show) me an example(?: of (?:it|that))?)"
+    r"|(?:what|how) about (?:it|that)|how does (?:it|that) work|why(?: is that)?|what else)[?.!]*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -53,6 +69,19 @@ def needs_reference(question: str) -> bool:
     return bool(REFERENCE.search(question) and len(terms(question)) <= 2)
 
 
+def social_reply(question: str) -> str | None:
+    text = " ".join(question.casefold().strip().rstrip("!?.").split())
+    if re.fullmatch(r"(?:hi+|he+y+|he+l+o+|good (?:morning|afternoon|evening))(?:[, ]+nexus(?: ai)?)?", text):
+        return "Hi! How can I help you today?"
+    if text in {"thanks", "thank you", "thanks a lot", "thank you so much"}:
+        return "You’re welcome!"
+    if text in {"how are you", "how's it going", "how are you doing"}:
+        return "I’m here and ready to help. What’s on your mind?"
+    if text in {"who are you", "what are you", "what can you do"}:
+        return "I’m Nexus. I can chat with you and answer questions about the sources in this workspace."
+    return None
+
+
 def current_evidence(raw_ids: str, current_ids: set[str]) -> tuple[str, ...]:
     ranked: list[str] = json.loads(raw_ids)
     # Avoid changing the apparent subject when the strongest supporting source has been superseded.
@@ -61,9 +90,12 @@ def current_evidence(raw_ids: str, current_ids: set[str]) -> tuple[str, ...]:
     return tuple(key for key in ranked if key in current_ids)
 
 
-def focus_for(conn: sqlite3.Connection, thread: str, question: str, current_ids: set[str]) -> Focus | None:
+def focus_for(
+    conn: sqlite3.Connection, thread: str, question: str, current_ids: set[str], *, continuation: bool = False,
+) -> Focus | None:
     pivot = bool(PIVOT.search(question))
-    if not (pivot or REFERENCE.search(question) or (len(terms(question)) <= 2 and CONTINUATION.search(question))):
+    if not (continuation or pivot or REFERENCE.search(question)
+            or (len(terms(question)) <= 2 and CONTINUATION.search(question))):
         return None
     recent = conn.execute(
         """SELECT id, question, evidence_ids, follow_up_to FROM exchanges WHERE conversation_id = ?

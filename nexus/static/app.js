@@ -437,7 +437,7 @@ function syncButtons() {
   }
   add.disabled = !ready || uploads.has(workspace);
   byId("attach-sources").disabled = add.disabled;
-  question.disabled = !ready || !sources.length;
+  question.disabled = !ready || !activeThread;
   ask.disabled = question.disabled || !question.value.trim() || searches.has(activeThread);
 }
 
@@ -518,7 +518,8 @@ function showEvidence(exchangeId, chunk) {
 }
 
 function renderInspector(id) {
-  const exchange = exchanges.find((entry) => entry.id === inspectedExchange) || exchanges.at(-1);
+  const exchange = exchanges.find((entry) => entry.id === inspectedExchange && !entry.chat)
+    || exchanges.findLast((entry) => !entry.chat);
   inspectedExchange = exchange?.id ?? null;
   for (const control of conversation.querySelectorAll("[data-evidence-for]")) {
     control.setAttribute("aria-current", String(control.dataset.evidenceFor === String(inspectedExchange)));
@@ -526,7 +527,7 @@ function renderInspector(id) {
   if (!exchange) {
     delete evidencePanel.dataset.exchange;
     const empty = node("div", "", "inspector-empty");
-    empty.append(icon("file"), node("p", "Ask a question to see its sources and search details here."));
+    empty.append(icon("file"), node("p", "Ask about your workspace sources to see evidence here."));
     evidencePanel.replaceChildren(empty);
     return;
   }
@@ -587,10 +588,10 @@ function renderConversation() {
     const empty = node("div", "", "empty");
     const illustration = node("span", "", "empty-icon");
     illustration.append(icon("chat"));
-    empty.append(illustration, node("h2", "Ask your sources"));
+    empty.append(illustration, node("h2", "How can I help?"));
     empty.append(node("p", sources.length
-      ? "Ask a question to find relevant passages and check them against the original."
-      : "Add a document to start asking questions and finding the passages that answer them."));
+      ? "Ask a general question or ask about your sources. You can follow up in the same conversation."
+      : "Ask a question to start a conversation. Add a source when you want to ask about a document."));
     if (!sources.length) {
       const start = node("button", "Add your first source", "button button-primary");
       start.type = "button";
@@ -638,7 +639,12 @@ function renderConversation() {
     }
     const answer = node("div", "", "answer");
     answer.append(answerLabel());
-    if (exchange.generated?.status === "answered") {
+    if (exchange.chat) {
+      answer.append(node("p", exchange.chat.text, "chat-reply"));
+      if (exchange.chat.model) {
+        answer.append(node("p", `General answer · ${exchange.chat.model}`, "format-help"));
+      }
+    } else if (exchange.generated?.status === "answered") {
       const claims = node("ul", "", "generated-claims");
       for (const claim of exchange.generated.claims) {
         const line = node("li");
@@ -661,7 +667,7 @@ function renderConversation() {
     } else {
       answer.append(node("p", exchange.summary, "answer-summary"));
     }
-    if (exchange.generated?.status !== "answered") {
+    if (!exchange.chat && exchange.generated?.status !== "answered") {
       const passages = exchange.mode === "compare" ? exchange.evidence : exchange.evidence.slice(0, 1);
       for (const [index, citation] of passages.entries()) {
         const quote = node("p", `“${citation.quote || citation.body}”`, "evidence-quote");
@@ -1130,7 +1136,7 @@ byId("question-form").addEventListener("submit", async (event) => {
   const id = workspace;
   const threadId = activeThread;
   const view = revision;
-  const progress = answerFormat.value === "generated" ? "Writing from your sources…" : "Searching your sources…";
+  const progress = "Preparing a reply…";
   searches.set(threadId, { text, status: progress });
   searchSettings.open = false;
   syncButtons();
@@ -1141,13 +1147,17 @@ byId("question-form").addEventListener("submit", async (event) => {
     const result = await streamAnswer(path(id, "conversation"), {
         question: text, mode: mode.value, strategy: strategy.value,
         evidence_size: evidenceSize.value, answer_format: answerFormat.value,
-        model: answerModel.value || "local", thread_id: threadId,
+        model: answerModel.value || "local", thread_id: threadId, auto_route: true,
     }, (event) => {
       if (view !== revision) return;
       const pending = byId("pending-question");
       if (!pending) return;
-      if (event.type === "phase" && event.phase === "verifying") {
-        const message = "Writing and checking the answer against your sources…";
+      if (event.type === "phase") {
+        const message = {
+          retrieving: "Searching your sources…",
+          verifying: "Writing and checking the answer against your sources…",
+          chatting: "Writing a reply…",
+        }[event.phase] || progress;
         pending.querySelector(".answer-summary").textContent = message;
         status("question-status", message);
       }
@@ -1160,13 +1170,13 @@ byId("question-form").addEventListener("submit", async (event) => {
     }
     if (question.value.trim() === text) question.value = "";
     exchanges.push(result);
-    inspectedExchange = result.id;
+    if (!result.chat) inspectedExchange = result.id;
     renderConversation();
     renderInspector(id);
     if (!evidencePanel.hidden) inspectorBody.scrollTop = 0;
     if (!recapPanel.hidden) void loadRecap();
     thread.scrollTop = thread.scrollHeight;
-    status("question-status", result.generated?.status === "answered"
+    status("question-status", result.chat ? "" : result.generated?.status === "answered"
       ? "Cited answer added to the conversation."
       : result.evidence.length ? "Evidence added to the conversation." : "No supporting passages found.");
   } catch (error) {

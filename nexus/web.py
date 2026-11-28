@@ -33,7 +33,7 @@ from . import (
 from .documents import FORMAT_NAMES, MAX_UPLOAD, DocumentError, validate_name
 from .evaluation import Dataset, compare_retrievers, run_benchmark
 from .evidence_context import ContextAssembler, EvidenceSize, context_item
-from .generation import AnswerProvider, GenerationError, answer_question
+from .generation import AnswerProvider, ChatTurn, GenerationError, answer_question
 from .ingestion import Ingestion
 from .model_gateway import ModelChoice, ModelGateway
 from .reranking import PassageReranker, RetrievalUnavailable
@@ -75,6 +75,7 @@ class QuestionInput(BaseModel):
     answer_format: Literal["evidence", "generated"] = "evidence"
     model: ModelChoice = "local"
     thread_id: str | None = Field(default=None, min_length=1, max_length=64)
+    auto_route: bool = False
 
 
 class SavedEvidenceInput(BaseModel):
@@ -522,21 +523,53 @@ def create_app(database: Path | None = None, answer_provider: AnswerProvider | N
             require_workspace(conn, workspace)
             return knowledge.describe_context(conn, workspace, exchange)
 
+    def reply_in_chat(
+        workspace: str, thread: str, question: str, history: list[ChatTurn],
+        choice: ModelChoice, progress: Callable[[str], None], *, social: str | None = None,
+    ) -> dict:
+        model = None
+        if social is None:
+            progress("chatting")
+            try:
+                provider = gateway.provider(choice, workspace, "nexus_chat")
+                reply = provider.chat(question, history)
+                model = provider.model_label
+            except GenerationError as error:
+                raise HTTPException(503, str(error)) from None
+        else:
+            reply = social
+        with store.connect(write=True) as conn:
+            require_workspace(conn, workspace)
+            conversations.require_thread(conn, workspace, thread)
+            return knowledge.record_chat(conn, workspace, thread, question, reply, model)
+
     def execute_question(workspace: str, form: QuestionInput, progress: Callable[[str], None]):
         question = form.question.strip()
         if not question:
             raise HTTPException(422, "Enter a question.")
+        social = conversations.social_reply(question) if form.auto_route else None
+        follow_up = form.auto_route and bool(conversations.CHAT_FOLLOW_UP.fullmatch(question))
         with store.connect() as conn:
             require_workspace(conn, workspace)
             thread = conversations.require_thread(conn, workspace, form.thread_id)["id"]
-            candidates = knowledge.search_inputs(conn, workspace)
-            focus = conversations.focus_for(conn, thread, question, {candidate.id for candidate in candidates})
-            vectors = knowledge.cached_vectors(conn, workspace) if form.strategy != "bm25" else {}
-        if form.answer_format == "generated":
-            try:
-                provider = gateway.provider(form.model, workspace, "nexus_answer")
-            except GenerationError as error:
-                raise HTTPException(503, str(error)) from None
+            chat_history, latest = knowledge.recent_chat(conn, workspace, thread) if form.auto_route else ([], None)
+            explicit_source = form.mode == "compare" or bool(conversations.SOURCE_REQUEST.search(question))
+            chat_continuation = latest == "chat" and not explicit_source and (
+                follow_up or conversations.needs_reference(question)
+            )
+            candidates = [] if social or chat_continuation else knowledge.search_inputs(conn, workspace)
+            focus = None if latest == "chat" or social else conversations.focus_for(
+                conn, thread, question, {candidate.id for candidate in candidates}, continuation=follow_up,
+            )
+            vectors = knowledge.cached_vectors(conn, workspace) if candidates and form.strategy != "bm25" else {}
+        if social or chat_continuation:
+            return reply_in_chat(workspace, thread, question, chat_history, form.model, progress, social=social)
+        source_follow_up = (focus is not None and not focus.pivot) or (
+            latest == "source" and (follow_up or conversations.needs_reference(question))
+        )
+        general_allowed = form.auto_route and not (explicit_source or source_follow_up)
+        if general_allowed and not candidates:
+            return reply_in_chat(workspace, thread, question, chat_history, form.model, progress)
         progress("retrieving")
         new_vectors = {}
         missing_reference = focus is None and conversations.needs_reference(question)
@@ -556,6 +589,13 @@ def create_app(database: Path | None = None, answer_provider: AnswerProvider | N
         cites = result.passages
         if not cites and focus and not focus.pivot and form.strategy != "adaptive":
             cites = list(focus.evidence[:6 if form.mode == "compare" else 3])
+        if general_allowed and not cites:
+            return reply_in_chat(workspace, thread, question, chat_history, form.model, progress)
+        if form.answer_format == "generated":
+            try:
+                provider = gateway.provider(form.model, workspace, "nexus_answer")
+            except GenerationError as error:
+                raise HTTPException(503, str(error)) from None
         with store.connect(write=True) as conn:
             require_workspace(conn, workspace)
             conversations.require_thread(conn, workspace, thread)

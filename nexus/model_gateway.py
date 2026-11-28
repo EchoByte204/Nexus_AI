@@ -10,7 +10,16 @@ from time import monotonic, sleep
 from typing import Literal
 
 from .evidence_context import PackedPassage
-from .generation import SYSTEM, AnswerProvider, Completion, GenerationError, LocalLlama
+from .generation import (
+    CHAT_SYSTEM,
+    SYSTEM,
+    AnswerProvider,
+    ChatTurn,
+    Completion,
+    GenerationError,
+    LocalLlama,
+    parse_chat_reply,
+)
 from .store import Store
 
 ModelChoice = Literal["local", "openai-sol"]
@@ -37,6 +46,10 @@ ANSWER_SCHEMA = {
         "type": "object", "additionalProperties": False, "required": ["text", "ref", "quote"],
         "properties": {key: {"type": "string"} for key in ("text", "ref", "quote")},
     }}},
+}
+CHAT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["reply"],
+    "properties": {"reply": {"type": "string"}},
 }
 
 
@@ -235,3 +248,12 @@ class HostedAnswer:
         # Preserve usage for incomplete or refused output. The existing verifier provides the abstention.
         content = response.content if response.status == "succeeded" else '{"claims":[]}'
         return Completion(content, response.input_tokens, response.output_tokens, frozenset(p["ref"] for p in evidence))
+
+    def chat(self, question: str, history: list[ChatTurn]) -> str:
+        response = self.gateway.structured(
+            self.workspace, self.purpose, CHAT_SYSTEM,
+            {"recent_conversation": history, "latest_question": question}, CHAT_SCHEMA, max_output=1024,
+        )
+        if response.status != "succeeded":
+            raise GenerationError("The hosted model did not complete its reply.")
+        return parse_chat_reply(response.content)

@@ -289,8 +289,12 @@ def test_hosted_model_is_opt_in_and_accounts_for_bounded_usage(tmp_path, monkeyp
         requests.append(request)
         body = json.loads(request["input"][1]["content"])
         quote = "The fictional archive opens at 09:30 on Mondays."
-        assert any(quote in item["text"] for item in body["evidence"])
-        output = {"claims": [{"text": quote, "quote": quote, "ref": body["evidence"][0]["ref"]}]}
+        if request["text"]["format"]["name"] == "nexus_chat":
+            assert body == {"recent_conversation": [], "latest_question": "What is gravity?"}
+            output = {"reply": "Gravity is an attraction between objects with mass."}
+        else:
+            assert any(quote in item["text"] for item in body["evidence"])
+            output = {"claims": [{"text": quote, "quote": quote, "ref": body["evidence"][0]["ref"]}]}
         return {"status": "completed", "usage": {"input_tokens": 300, "output_tokens": 60},
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(output)}]}]}
 
@@ -315,6 +319,65 @@ def test_hosted_model_is_opt_in_and_accounts_for_bounded_usage(tmp_path, monkeyp
         assert requests[0]["model"] == "gpt-6.2-sol" and requests[0]["store"] is False
         usage = service.get("/api/generation").json()["openai"]
         assert usage["used_microusd"] == 1_200
+        general = service.post(f"{home}/conversation", json={
+            "question": "What is gravity?", "model": "openai-sol", "auto_route": True,
+        }).json()
+        assert general["chat"]["model"] == hosted["model"]
+        assert not general["evidence"]
+        assert service.get("/api/generation").json()["openai"]["used_microusd"] == 2_400
+
+
+def test_ai_chat_handles_general_followups_and_document_questions_in_one_thread(tmp_path):
+    calls = []
+
+    class TestProvider:
+        model_label = "Test chat"
+
+        def ready(self):
+            return True
+
+        def chat(self, question, history):
+            calls.append((question, history))
+            return "I’ll remember that." if not history else "Your name is Ada."
+
+    app = create_app(tmp_path / "chat.sqlite3", TestProvider())
+    with TestClient(app, base_url=ORIGIN, client=LOCAL_PEER) as service:
+        home = workspace_home(service)
+        endpoint = f"{home}/conversation"
+        hello = service.post(endpoint, json={"question": "hii", "auto_route": True}).json()
+        assert hello["chat"]["text"].startswith("Hi!")
+        assert calls == [] and hello["evidence"] == [] and hello["context"] is None
+        first = service.post(endpoint, json={"question": "My name is Ada.", "auto_route": True}).json()
+        assert first["chat"]["model"] == "Test chat"
+        upload(service, home, "policy.txt", b"Guest accounts expire after 14 days. Guests can ask for a renewal.")
+        document = service.post(endpoint, json={
+            "question": "When do guest accounts expire according to my document?", "auto_route": True,
+        }).json()
+        assert document["evidence"] and "chat" not in document
+        service.post(endpoint, json={"question": "Thanks!", "auto_route": True}).raise_for_status()
+        follow_up = service.post(endpoint, json={
+            "question": "Tell me more about that.", "auto_route": True,
+        }).json()
+        assert follow_up["follow_up_to"] == document["id"]
+        assert follow_up["evidence"] and "chat" not in follow_up
+        missing = service.post(endpoint, json={
+            "question": "What does my uploaded document say about black holes?", "auto_route": True,
+        }).json()
+        assert not missing["evidence"] and "chat" not in missing
+        before = len(calls)
+        reply = service.post(f"{endpoint}/stream", json={"question": "What is my name?", "auto_route": True})
+        events = [json.loads(line) for line in reply.text.splitlines()]
+        assert [item["type"] for item in events] == ["phase", "phase", "done"]
+        assert events[1]["phase"] == "chatting"
+        assert events[-1]["exchange"]["chat"]["text"] == "Your name is Ada."
+        assert calls[before:] == [("What is my name?", [{"question": "My name is Ada.", "reply": "I’ll remember that."}])]
+        assert service.get(endpoint).json()[-1] == events[-1]["exchange"]
+        thread = service.post(f"{home}/conversations", json={"title": "Another conversation"}).json()["id"]
+        other = service.post(endpoint, json={
+            "question": "What is my name?", "thread_id": thread, "auto_route": True,
+        }).json()
+        assert calls[-1] == ("What is my name?", [])
+        assert other["id"] != events[-1]["exchange"]["id"]
 
 
 def test_research_run_retains_trace_and_revokes_unavailable_evidence(client):

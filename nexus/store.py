@@ -124,6 +124,11 @@ CREATE TABLE IF NOT EXISTS exchange_contexts (
     exchange_id INTEGER PRIMARY KEY REFERENCES exchanges(id) ON DELETE CASCADE,
     details TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS exchange_chat_replies (
+    exchange_id INTEGER PRIMARY KEY REFERENCES exchanges(id) ON DELETE CASCADE,
+    reply TEXT NOT NULL,
+    model TEXT
+);
 CREATE TABLE IF NOT EXISTS exchange_answers (
     exchange_id INTEGER PRIMARY KEY REFERENCES exchanges(id) ON DELETE CASCADE,
     status TEXT NOT NULL,
