@@ -122,13 +122,13 @@ Review the cited passages before relying on a finding. Nexus flags a potential d
 
 The **Knowledge Graph** indexes existing sources the first time you open it and follows their latest versions. It uses headings, named mentions, and supported English relationship patterns. Select a node to see its connections, then choose **Evidence** to open the supporting passage. **Ask AI Chat** drafts a question about the selected node.
 
-In **Data Analysis**, select a CSV or JSON source above the conversation. Open **Profile and preview** to inspect its columns and sample rows. Ask questions such as “What values are missing?”, “Average sales by region,” or “Correlation between sales and cost” using the dataset’s column names. Nexus calculates results across the full dataset and shows the methods, records used, tables, and charts where applicable. Use a follow-up such as “And the total?” after a grouped answer. Chats are separate for each source version and stay in the current browser session until the page reloads.
+In **Data Analysis**, select a CSV or JSON source above the conversation. Open **Profile and preview** to inspect its columns and sample rows. Ask questions such as “What values are missing?”, “Average sales by region,” or “Correlation between sales and cost” using the dataset’s column names. Built-in calculations run across the full dataset without a model or Docker and show the methods, records used, tables, and charts where applicable. Use a follow-up such as “And the total?” after a grouped answer. Chats are separate for each source version and stay in the current browser session until the page reloads.
 
 For a custom calculation, enter the task and select **Draft Python**. Review the draft in the editor and select **Run Python** when the sandbox is configured. Local Qwen is the default for drafts. If you choose OpenAI in **Python draft options**, the explicit draft request sends your question, the previous question, and the dataset schema. Nexus reads the dataset rows locally.
 
 Open Python, JavaScript, TypeScript, or SQL files to inspect their contents. Python files can also show extracted symbols. Dataset analysis accepts files up to 4 MiB with up to 10,000 records and 100 columns.
 
-**Isolated Python** requires a working local Docker engine and a trusted, preinstalled image specified by digest in `NEXUS_PYTHON_IMAGE`. The selected dataset is available inside the sandbox as `rows` and `columns`. Execution is network-disabled and time-limited. Engine-backed acceptance testing is pending.
+**Isolated Python** requires a working local Docker engine and a trusted, preinstalled image specified by digest in `NEXUS_PYTHON_IMAGE`. Run `docker version` to check that the engine responds, then start Nexus from the terminal that has the image setting. The sandbox provides the selected dataset as `rows` and `columns`. It runs without network access, with a 2 MiB serialized input limit and a 10-second execution limit. Engine-backed acceptance testing is pending.
 
 ### Evaluate retrieval and answers
 
@@ -207,18 +207,26 @@ Set these values in the server terminal or the environment of the process that s
 
 The database holds workspace data, versioned files, conversation history, and durable jobs. Local model assets are stored under `.nexus`. Stop Nexus before copying the database for backup. The app listens on loopback for use on a trusted personal computer. See [Security](SECURITY.md) for workspace data and disclosure guidance.
 
-### Local MCP tools
+### Implemented MCP tools
 
-Install the optional dependencies, then configure a trusted local MCP client to use Nexus over stdio.
+Nexus runs a separate, optional MCP server over local `stdio`. A trusted MCP client launches it for one workspace. Install the optional dependencies and use the workspace ID from the [local workspaces endpoint](http://127.0.0.1:8765/api/workspaces).
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-mcp.txt
 .\.venv\Scripts\python.exe -m nexus.mcp_server --workspace WORKSPACE_ID
 ```
 
-Find your workspace ID at the [local workspaces endpoint](http://127.0.0.1:8765/api/workspaces). The server provides seven tools for the selected workspace, including hybrid retrieval, an exact passage reader, and graph navigation.
+| Tool | What it returns |
+| --- | --- |
+| `list_sources` | Files and their current versions in the selected workspace. |
+| `search_passages` | Up to six keyword matches with exact excerpts and source locations. |
+| `hybrid_search` | Up to three matches ranked using keyword and local vector search. Requires the local embedding assets. |
+| `read_passage` | Full text and provenance for one passage ID. |
+| `retrieve_chunks` | Full text and provenance for up to six passage IDs. |
+| `search_graph` | Entities and documents matching a graph query. |
+| `read_connections` | The first page of relationships for a graph node. |
 
-Use the optional gateway to discover and call approved read-only stdio connectors from a separate command. See the complete tool catalog, proposed agent routing, and setup example in the [MCP integration guide](docs/architecture/mcp-tools.md).
+The optional `nexus.mcp_gateway` command discovers and calls approved read-only tools from configured stdio connectors. The Nexus web app uses its Python services directly. External providers such as GitHub and web search, along with automatic agent routing, remain on the roadmap. See the setup example and proposed tools in the [MCP integration guide](docs/architecture/mcp-tools.md).
 
 ## Troubleshooting
 
@@ -229,6 +237,7 @@ Use the optional gateway to discover and call approved read-only stdio connector
 | Semantic or adaptive search is missing | Install the optional requirements and download the model assets, then restart Nexus. |
 | Sol is missing | Check that the server terminal has `OPENAI_API_KEY` and a positive `NEXUS_OPENAI_BUDGET_USD`, then restart Nexus. |
 | A scanned PDF yields no searchable text | Enable visual extraction before upload. Check the four-page limit and confirm `pdftoppm` is on PATH. |
+| Run Python is disabled | Check the Docker engine and `NEXUS_PYTHON_IMAGE` in the server environment, then restart Nexus. |
 | The app opens an empty workspace | Check the selected workspace, project working directory, and `NEXUS_DB` path before uploading again. |
 
 ## Development and verification
@@ -242,6 +251,6 @@ The current implementation uses FastAPI, SQLite, a JavaScript browser UI, local 
 Invoke-RestMethod 'http://127.0.0.1:8765/api/health'
 ```
 
-The latest recorded local run passed 28 regression tests, including two that use the optional MCP SDK. The [verification log](harness/build-log.md) records browser checks, benchmark results, and verification gaps. The [GitHub Actions workflow](.github/workflows/verify.yml) defines static and regression checks.
+The latest local audit passed 28 regression tests, checked all seven workspaces in Edge, and exercised all seven MCP tools over stdio. Install `requirements-mcp.txt` in the development environment to include the two MCP integration tests. The [verification log](harness/build-log.md) records the results and remaining checks. The [GitHub Actions workflow](.github/workflows/verify.yml) defines the default CI checks.
 
 All seven workspaces are available in the local build. Shared accounts and roles, PostgreSQL and Redis infrastructure, production deployment, parallel specialist execution, and broader evaluations are still planned. See the [roadmap](PLANS.md), [product requirements](docs/requirements/product.md), and [engineering rules](AGENTS.md).
